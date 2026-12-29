@@ -108,6 +108,9 @@ final class DonationShortcode {
 			if ( 'sandbox' === $donation['environment'] ) {
 				echo '<p class="bachs-donation-test">' . esc_html__( 'Test mode. No real money was taken.', 'bachs-donations' ) . '</p>';
 			}
+			if ( Receipts::available( $donation ) ) {
+				echo '<p><a href="' . esc_url( Receipts::gift_url( $donation ) ) . '" rel="nofollow">' . esc_html__( 'Download your receipt (PDF)', 'bachs-donations' ) . '</a></p>';
+			}
 			echo $again . esc_html__( 'Give again', 'bachs-donations' ) . '</a></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			return true;
 		}
@@ -226,6 +229,9 @@ final class DonationShortcode {
 		echo '</p>';
 		if ( $monthly ) {
 			echo '<p class="bachs-donation-privacy"><a href="' . esc_url( MonthlyPage::url() ) . '" rel="nofollow">' . esc_html__( 'Manage a monthly gift', 'bachs-donations' ) . '</a></p>';
+		}
+		if ( Receipts::enabled() ) {
+			echo '<p class="bachs-donation-privacy"><a href="' . esc_url( Receipts::page_url() ) . '" rel="nofollow">' . esc_html__( 'Find your receipts', 'bachs-donations' ) . '</a></p>';
 		}
 		echo '</form>';
 	}

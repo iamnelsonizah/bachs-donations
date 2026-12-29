@@ -4,7 +4,7 @@ Take donations on your WordPress site through [Bachs](https://bachs.io). Donors 
 
 Made for NGOs, charities, churches, schools, and community groups.
 
-> **Version 0.6.0. If you use 0.4.0, please update.** That version could not mark gifts as paid. After the update, the plugin checks your unfinished gifts with Bachs again and recovers the real ones.
+> **Version 0.7.0. If you use 0.4.0, please update.** That version could not mark gifts as paid. After the update, the plugin checks your unfinished gifts with Bachs again and recovers the real ones.
 >
 > Monthly giving has been tested with simulated Bachs answers, not yet with a real Bachs account. Try it in Sandbox before you offer it to donors.
 
@@ -24,6 +24,7 @@ Made for NGOs, charities, churches, schools, and community groups.
 - [4. Put the form on your site](#4-put-the-form-on-your-site)
 - [5. Test, then go live](#5-test-then-go-live)
 - [Monthly giving](#monthly-giving)
+- [Receipts](#receipts)
 - [Everyday use](#everyday-use)
 - [Emails](#emails)
 - [How it works](#how-it-works)
@@ -42,6 +43,7 @@ Made for NGOs, charities, churches, schools, and community groups.
 - Pay on Bachs: dollar card, naira card, or naira bank transfer.
 - Give once, or every month by dollar card.
 - See or stop a monthly gift from a private link, without an account.
+- Download a PDF receipt for each gift, and a summary of each year.
 
 **For your team**
 
@@ -226,6 +228,43 @@ If they lose the link, they can choose **Manage a monthly gift** under the form 
 
 To change the amount, the donor stops the gift and starts a new one.
 
+## Receipts
+
+Receipts are optional and start switched off. Each gift can have its own PDF receipt, and each donor a summary of everything they gave in a year.
+
+<img src="docs/images/receipt.jpg" width="480" alt="A sample PDF receipt with the organization's details, amount, receipt number, date, donor, and cause">
+
+### Turn them on
+
+1. Open **Fundraising → Payment Setup → Receipts** and tick **Offer PDF receipts**.
+2. Fill in your registered name, address, and registration number.
+3. Under **Note at the bottom**, add any wording your tax office asks for, and how to reach you.
+4. Choose **Save settings**, then **Download a sample** to see the result.
+
+> **Is it a tax receipt?** That depends on your country and on how your organization is registered. The plugin does not claim it, and does not check it. Ask your tax office or accountant what a receipt has to say, and put that in the note.
+
+### How donors get them
+
+- **After giving,** from the thank-you page.
+- **By email,** as a link in the thank-you email. Switch that email on under [Emails](#emails). The email that starts a monthly gift always has the link.
+- **Later,** from **Find your receipts** under any of your forms. They enter their email address and get a private link to all their receipts and yearly summaries. The link works for 7 days, and they can ask for a new one at any time.
+
+Gifts you received before you switched receipts on are included.
+
+### How your team gets them
+
+Under **Fundraising → Donations**, choose **Receipt** next to a gift. For the year, open **Details** and choose **All gifts in 2026 (PDF)**, or whichever year the gift was made in.
+
+### Good to know
+
+- **Numbers.** A gift gets the next number the first time its receipt or yearly summary is opened, and keeps it. Numbers follow the order in which receipts are opened, not the order of the gifts. The CSV export lists them.
+- **Test gifts** have their own numbers, such as `TEST-000001`, and say that no real money was received.
+- **Refunds.** A partly refunded gift shows what you kept. A receipt is always made from the current record, so a new copy shows a refund made since. Copies the donor already saved do not change.
+- **No receipt** is given for a fully refunded gift, while a dispute is open, or when Bachs did not say how much of a partial refund was in the gift's currency. The yearly summary says when it leaves such a gift out.
+- **Years** run from January to December in your site's time zone. Set it under **Settings → General**. Dollars and naira have separate totals.
+- **Changing your details** changes every receipt opened after that, including those for old gifts.
+- **Names.** Latin, Greek, and Cyrillic letters print correctly, including Yoruba, Hausa, and Igbo letters. Characters the font does not have, such as Chinese or emoji, print as `?`. Arabic letters are not joined up.
+
 ## Everyday use
 
 ### Donations
@@ -276,9 +315,10 @@ Set these under **Fundraising → Payment Setup → Emails**.
 | Monthly gift started | Donor | Always. It has the link to stop the gift |
 | Monthly gift ended | Donor | Always |
 | Link to a monthly gift | Donor | When they ask for it |
+| Link to receipts | Donor | When they ask for it, if receipts are on |
 | New gift, dispute, or ended monthly gift | Your team | If team alerts are on. Repeat monthly payments do not send an alert |
 
-The thank-you email is not a tax receipt.
+If [receipts](#receipts) are on, the thank-you email also links to the PDF.
 
 WordPress sends these emails through your web host, and many hosts are unreliable at this. If emails land in spam or never arrive, set up an SMTP plugin.
 
@@ -322,6 +362,7 @@ The background job uses WordPress' own scheduler, which runs when someone visits
 | **Monthly giving switched off after a new API key** | Choose **Set up monthly giving** again. The new key may belong to another Bachs account |
 | **A payment method is missing** | Tick it in the form, and make sure it is switched on in your Bachs account |
 | **"Too many attempts"** | One connection can start 40 payments in 15 minutes. Behind a CDN or proxy, all visitors can look like one. See [For developers](#for-developers) |
+| **"We could not open this receipt"** | The link is older than 7 days, or the gift was refunded or is being disputed. The donor can ask for a new link |
 | **Emails do not arrive** | See [Emails](#emails) |
 
 Still stuck? [Open an issue](https://github.com/iamnelsonizah/bachs-donations/issues). Say which WordPress, PHP, and plugin versions you use. Never post API keys, signing secrets, or donor details.
@@ -335,6 +376,8 @@ Still stuck? [Open an issue](https://github.com/iamnelsonizah/bachs-donations/is
 **Where does the money go?** Into your Bachs balance. You withdraw it in Bachs. The plugin never moves money. Check which currencies your account can hold and pay out in [Bachs' currency guide](https://docs.bachs.io/for-you/supported-currencies).
 
 **What does it cost?** The plugin is free. Bachs charges its own fees on each payment.
+
+**Can donors get a receipt?** Yes, as a PDF. See [Receipts](#receipts).
 
 **What is the smallest gift?** $1 or ₦100. Bachs sets this.
 
@@ -350,13 +393,13 @@ Still stuck? [Open an issue](https://github.com/iamnelsonizah/bachs-donations/is
 
 - Dollars and naira only. Nothing is converted.
 - Monthly is the only repeat option. There is no weekly or yearly giving.
-- No tax receipts.
+- Receipts are always A4 and have no logo. You decide what they say about tax.
 - Refunds are made in Bachs, not in WordPress.
 - Which payment methods appear depends on your Bachs account. See [Bachs payment methods](https://docs.bachs.io/guides/payments/payment-method-support).
 
 ## Security and privacy
 
-**What is stored on your site:** the donor's name, email, phone number (if you ask for it), answers, amount, status, Bachs reference numbers, and a random token for the thank-you page and the monthly gift link. Card details are never stored.
+**What is stored on your site:** the donor's name, email, phone number (if you ask for it), answers, amount, status, Bachs reference numbers, a receipt number, and random tokens for the thank-you page, receipt, and monthly gift link. When a donor asks for a link to their receipts, their email address is also kept with that link for 7 days. Card details are never stored.
 
 **What is sent to Bachs:** name, email, phone number, and amount. Not the answers to your questions.
 
@@ -392,7 +435,7 @@ Found a security problem? Please report it privately. See [SECURITY.md](SECURITY
 2. Upload the new ZIP under **Plugins → Add New Plugin → Upload Plugin** and choose **Replace current with uploaded**. Do not delete the old version first, because that removes your saved keys.
 3. Open **Payment Setup**. If it says this version listens to more events, choose **Reconnect**.
 
-Forms, donations, and settings are kept. See the [changelog](CHANGELOG.md) for what is new.
+Forms, donations, and settings are kept. Updating from 0.6.0 needs no other step. See the [changelog](CHANGELOG.md) for what is new.
 
 **Remove**
 
@@ -428,4 +471,4 @@ Automated tests run inside a real WordPress with a simulated Bachs. See [tests/R
 
 ## License
 
-Free and open source under [GPL-2.0-or-later](LICENSE).
+Free and open source under [GPL-2.0-or-later](LICENSE). Receipts use the DejaVu Sans font, which has [its own free license](assets/fonts/LICENSE.txt).

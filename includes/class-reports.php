@@ -122,7 +122,7 @@ final class Reports {
 		header( 'Content-Disposition: attachment; filename=bachs-donations-report-' . $range['from'] . '-to-' . $range['to'] . '.csv' );
 		$output = fopen( 'php://output', 'w' );
 		fwrite( $output, "\xEF\xBB\xBF" ); // Lets Excel read accents and naira signs.
-		fputcsv( $output, array( 'Date (UTC)', 'Donation form', 'Reference', 'Currency', 'Amount', 'Refunded', 'Type', 'Status', 'Donor name', 'Donor email', 'Donor phone', 'Additional responses (JSON)' ), ',', '"', '' );
+		fputcsv( $output, array( 'Date (UTC)', 'Donation form', 'Reference', 'Currency', 'Amount', 'Refunded', 'Type', 'Status', 'Donor name', 'Donor email', 'Donor phone', 'Additional responses (JSON)', 'Receipt number' ), ',', '"', '' );
 		$offset = 0;
 		$limit = 500;
 		while ( true ) {
@@ -130,6 +130,8 @@ final class Reports {
 			foreach ( $rows as $row ) {
 				$types                  = array( 'once' => 'One-time', 'month' => 'Monthly (first)', 'renewal' => 'Monthly' );
 				$row['frequency']       = isset( $types[ $row['frequency'] ] ) ? $types[ $row['frequency'] ] : $row['frequency'];
+				$row['receipt_number']  = Receipts::format_number( $row['receipt_number'], $row['environment'] );
+				unset( $row['environment'] );
 				$row['amount']          = number_format( (float) $row['amount'], 2, '.', '' );
 				$row['refunded_amount'] = number_format( (float) $row['refunded_amount'], 2, '.', '' );
 				fputcsv( $output, array_map( array( __CLASS__, 'safe_csv_cell' ), array_values( $row ) ), ',', '"', '' );

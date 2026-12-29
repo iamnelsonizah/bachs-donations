@@ -39,6 +39,7 @@ final class DonationsStore {
 			check_count smallint(5) unsigned NOT NULL DEFAULT 0,
 			frequency varchar(10) NOT NULL DEFAULT 'once',
 			plan_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			receipt_number bigint(20) unsigned NOT NULL DEFAULT 0,
 			campaign_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			campaign_title varchar(191) NOT NULL DEFAULT '',
 			donor_name varchar(191) NOT NULL DEFAULT '',
@@ -55,6 +56,7 @@ final class DonationsStore {
 			KEY donor_email (donor_email),
 			KEY next_check_at (next_check_at),
 			KEY frequency_plan (frequency,plan_id),
+			KEY environment_receipt (environment,receipt_number),
 			KEY status_created (status,created_at),
 			KEY campaign_status_currency (campaign_id,status,currency)
 		) {$collate};";
@@ -173,6 +175,41 @@ final class DonationsStore {
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::donations_table() . ' WHERE plan_id = %d AND ' . self::RECEIVED . ' ORDER BY created_at DESC LIMIT %d', absint( $plan_id ), $limit ), ARRAY_A );
 		return is_array( $rows ) ? $rows : array();
+	}
+
+	/** Return everything one donor gave in one mode, newest first. */
+	public static function received_from( $email, $environment ) {
+		global $wpdb;
+		$email = sanitize_email( $email );
+		if ( '' === $email ) {
+			return array(); // Erased donors have no address and must not be mixed up.
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::donations_table() . ' WHERE donor_email = %s AND environment = %s AND ' . self::RECEIVED . ' ORDER BY COALESCE(paid_at, created_at) DESC, id DESC', $email, $environment ), ARRAY_A );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Return the receipt number of a donation, and give it the next one if needed.
+	 *
+	 * The lock keeps two receipts made at the same moment from sharing a number.
+	 *
+	 * @return int 0 when no number could be given.
+	 */
+	public static function receipt_number( $donation ) {
+		if ( ! empty( $donation['receipt_number'] ) ) {
+			return (int) $donation['receipt_number'];
+		}
+		global $wpdb;
+		$table = self::donations_table();
+		$lock  = 'bachs_receipt_' . md5( DB_NAME . $table );
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock ) ) ) {
+			return 0;
+		}
+		$next = 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(receipt_number) FROM {$table} WHERE environment = %s", $donation['environment'] ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET receipt_number = %d WHERE id = %d AND receipt_number = 0", $next, absint( $donation['id'] ) ) );
+		$number = (int) $wpdb->get_var( $wpdb->prepare( "SELECT receipt_number FROM {$table} WHERE id = %d", absint( $donation['id'] ) ) );
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		return $number;
 	}
 
 	public static function set_checkout( $id, $checkout_id ) {
@@ -444,7 +481,7 @@ final class DonationsStore {
 	public static function report_export_rows( $start_utc, $end_utc, $currency = '', $limit = 500, $offset = 0 ) {
 		global $wpdb;
 		list( $where, $args ) = self::report_where( $start_utc, $end_utc, $currency );
-		$sql = 'SELECT created_at, campaign_title, reference, currency, amount, refunded_amount, frequency, status, donor_name, donor_email, donor_phone, donor_fields FROM ' . self::donations_table() . $where . ' ORDER BY id ASC LIMIT %d OFFSET %d';
+		$sql = 'SELECT created_at, campaign_title, reference, currency, amount, refunded_amount, frequency, status, donor_name, donor_email, donor_phone, donor_fields, receipt_number, environment FROM ' . self::donations_table() . $where . ' ORDER BY id ASC LIMIT %d OFFSET %d';
 		$args[] = min( 1000, max( 1, absint( $limit ) ) );
 		$args[] = max( 0, absint( $offset ) );
 		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
@@ -469,7 +506,7 @@ final class DonationsStore {
 		$offset = max( 0, absint( $offset ) );
 		return $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT id, reference, currency, amount, status, campaign_title, donor_name, donor_email, donor_phone, donor_fields, created_at FROM ' . self::donations_table() . ' WHERE donor_email = %s ORDER BY id ASC LIMIT %d OFFSET %d',
+				'SELECT id, reference, receipt_number, environment, currency, amount, status, campaign_title, donor_name, donor_email, donor_phone, donor_fields, created_at FROM ' . self::donations_table() . ' WHERE donor_email = %s ORDER BY id ASC LIMIT %d OFFSET %d',
 				sanitize_email( $email ),
 				$limit,
 				$offset

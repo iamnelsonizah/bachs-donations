@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- New: PDF receipts for each gift, and a yearly summary for each donor. They start switched off. Turn them on under Payment Setup → Receipts and add your organization's details.
+- Donors get receipts from the thank-you page, the thank-you email, their monthly gift page, or a private link they ask for by email.
+- Administrators can download receipts and yearly summaries from the Donations list.
+- Receipts are numbered in order. Test gifts have separate numbers and are marked as tests.
+- The CSV export has a new last column with the receipt number.
+- The plugin now includes the DejaVu Sans font, so receipts can show the naira sign and Nigerian letters.
+
 ## 0.6.0
 
 - Added monthly gifts by card in US dollars. Donors choose once or monthly, and Bachs charges the card.

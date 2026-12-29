@@ -3,7 +3,7 @@
  * Plugin Name: Bachs Donations
  * Plugin URI: https://github.com/iamnelsonizah/bachs-donations
  * Description: Hosted USD and NGN donation checkout for WordPress, powered by Bachs.
- * Version: 0.6.0
+ * Version: 0.7.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Nelson Izah
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BACHS_DONATIONS_VERSION', '0.6.0' );
+define( 'BACHS_DONATIONS_VERSION', '0.7.0' );
 define( 'BACHS_DONATIONS_FILE', __FILE__ );
 define( 'BACHS_DONATIONS_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -50,6 +50,8 @@ require_once BACHS_DONATIONS_DIR . 'includes/class-admin.php';
 require_once BACHS_DONATIONS_DIR . 'includes/class-reports.php';
 require_once BACHS_DONATIONS_DIR . 'includes/class-privacy.php';
 require_once BACHS_DONATIONS_DIR . 'includes/class-emails.php';
+require_once BACHS_DONATIONS_DIR . 'includes/class-pdf.php';
+require_once BACHS_DONATIONS_DIR . 'includes/class-receipts.php';
 
 /** Install or upgrade the plugin's private donation tables. */
 function install() {
@@ -95,6 +97,7 @@ function initialize() {
 	Reconciler::register_hooks();
 	Emails::register_hooks();
 	MonthlyPage::register_hooks();
+	Receipts::register_hooks();
 	DonationBlock::register_hooks();
 	CheckoutController::register_hooks();
 	WebhookController::register_hooks();

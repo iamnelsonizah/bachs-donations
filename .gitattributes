@@ -4,3 +4,4 @@
 /.gitignore export-ignore
 /CONTRIBUTING.md export-ignore
 /docs/images export-ignore
+*.ttf binary

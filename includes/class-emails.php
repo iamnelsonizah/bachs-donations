@@ -15,12 +15,15 @@ final class Emails {
 	const HOOK       = 'bachs_donations_send_emails';
 	const LINKS_HOOK = 'bachs_donations_send_links';
 
+	const RECEIPTS_HOOK = 'bachs_donations_send_receipts';
+
 	public static function register_hooks() {
 		add_action( 'bachs_donations_confirmed', array( __CLASS__, 'queue_confirmed' ) );
 		add_action( 'bachs_donations_disputed', array( __CLASS__, 'queue_disputed' ) );
 		add_action( 'bachs_donations_monthly_ended', array( __CLASS__, 'queue_ended' ) );
 		add_action( self::HOOK, array( __CLASS__, 'send' ), 10, 2 );
 		add_action( self::LINKS_HOOK, array( __CLASS__, 'send_links' ) );
+		add_action( self::RECEIPTS_HOOK, array( __CLASS__, 'send_receipts' ) );
 	}
 
 	public static function queue_confirmed( $donation_id ) {
@@ -73,6 +76,7 @@ final class Emails {
 			'' !== $donation['donor_name'] ? sprintf( __( 'Dear %s,', 'bachs-donations' ), $donation['donor_name'] ) : __( 'Hello,', 'bachs-donations' ),
 			trim( Settings::email( 'donor_message' ) ),
 			implode( "\n", self::details( $donation ) ),
+			Receipts::available( $donation ) ? sprintf( __( 'Your receipt (PDF): %s', 'bachs-donations' ), Receipts::gift_url( $donation ) ) : '',
 			self::monthly_note( $donation ),
 			$site . "\n" . home_url( '/' ),
 		);
@@ -148,6 +152,25 @@ final class Emails {
 		}
 		$lines[] = __( 'If you did not ask for this, you can ignore it.', 'bachs-donations' );
 		self::mail( $plans[0], $email, __( 'Your monthly gift', 'bachs-donations' ), $lines );
+	}
+
+	/** Send a donor a private link to all their receipts. */
+	public static function send_receipts( $email ) {
+		$gifts = Receipts::enabled() ? DonationsStore::received_from( $email, Settings::environment() ) : array();
+		if ( ! $gifts ) {
+			return;
+		}
+		self::mail(
+			$gifts[0],
+			$email,
+			__( 'Your donation receipts', 'bachs-donations' ),
+			array(
+				__( 'You asked for your donation receipts. This private link shows everything you gave, with a receipt for each gift and a summary for each year:', 'bachs-donations' ),
+				Receipts::make_link( $gifts[0]['donor_email'] ),
+				sprintf( __( 'It works for %d days. Keep it to yourself.', 'bachs-donations' ), Receipts::LINK_DAYS ),
+				__( 'If you did not ask for this, you can ignore it.', 'bachs-donations' ),
+			)
+		);
 	}
 
 	private static function details( $donation ) {

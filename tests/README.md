@@ -17,6 +17,7 @@ Add a suite name to run one, for example `tests/run.sh /tmp/donation-tests payme
 | `payments` | Webhooks, confirmation, refunds, disputes, recovery, emails, webhook setup |
 | `monthly` | Monthly setup, checkout, renewals, refunds, missed events, stopping, private links |
 | `donors` | Starting a gift, messages, the form, goal, thank-you panel, block |
+| `receipts` | PDF files, numbering, refunds, yearly totals, private links, permissions |
 | `admin` | Builder, donations list, settings, permissions, reports, privacy |
 | `upgrade` | Updating from 0.4.0 with old records |
 

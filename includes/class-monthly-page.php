@@ -34,7 +34,7 @@ final class MonthlyPage {
 		$posts = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'];
 		if ( 'find' === $token ) {
 			if ( $posts ) {
-				self::request_link( isset( $_POST['email'] ) && is_string( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '' );
+				self::request_link( isset( $_POST['email'] ) && is_string( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '', Emails::LINKS_HOOK, self::url() );
 			}
 			self::page( __( 'Manage a monthly gift', 'bachs-donations' ), self::find_html( isset( $_GET['sent'] ), isset( $_GET['limited'] ) ) );
 		}
@@ -51,18 +51,18 @@ final class MonthlyPage {
 		// phpcs:enable
 	}
 
-	/** Email the links. The answer never tells whether the address gives monthly. */
-	private static function request_link( $email ) {
+	/** Email private links. The answer never tells whether the address is known. */
+	public static function request_link( $email, $hook, $return_url ) {
 		if ( CheckoutController::rate_limited() ) {
 			$result = 'limited';
 		} else {
 			$result = 'sent';
 			if ( is_email( $email ) ) {
 				// WordPress ignores a second identical job within ten minutes.
-				wp_schedule_single_event( time(), Emails::LINKS_HOOK, array( strtolower( $email ) ) );
+				wp_schedule_single_event( time(), $hook, array( strtolower( $email ) ) );
 			}
 		}
-		wp_safe_redirect( add_query_arg( $result, '1', self::url() ), 303 );
+		wp_safe_redirect( add_query_arg( $result, '1', $return_url ), 303 );
 		exit;
 	}
 
@@ -70,8 +70,13 @@ final class MonthlyPage {
 		if ( $sent ) {
 			return '<p role="status">' . esc_html__( 'If that address gives monthly, a link is on its way. It can take a few minutes. Check your spam folder too.', 'bachs-donations' ) . '</p>';
 		}
+		return self::email_form( self::url(), __( 'Enter the email address you gave with. We will send you a private link to see or stop your gift.', 'bachs-donations' ), $limited );
+	}
+
+	/** Return a form that asks for an email address. */
+	public static function email_form( $action, $intro, $limited ) {
 		return ( $limited ? '<p class="bachs-donation-notice bachs-donation-notice--error" role="alert">' . esc_html__( 'Too many attempts came from this connection. Wait 15 minutes and try again.', 'bachs-donations' ) . '</p>' : '' )
-			. '<p>' . esc_html__( 'Enter the email address you gave with. We will send you a private link to see or stop your gift.', 'bachs-donations' ) . '</p><form class="bachs-donation-form" method="post" action="' . esc_url( self::url() ) . '"><div class="bachs-donation-field"><label for="bachs-email">' . esc_html__( 'Email', 'bachs-donations' ) . '</label><input id="bachs-email" type="email" name="email" autocomplete="email" maxlength="191" required></div><button type="submit">' . esc_html__( 'Send me the link', 'bachs-donations' ) . '</button></form>';
+			. '<p>' . esc_html( $intro ) . '</p><form class="bachs-donation-form" method="post" action="' . esc_url( $action ) . '"><div class="bachs-donation-field"><label for="bachs-email">' . esc_html__( 'Email', 'bachs-donations' ) . '</label><input id="bachs-email" type="email" name="email" autocomplete="email" maxlength="191" required></div><button type="submit">' . esc_html__( 'Send me the link', 'bachs-donations' ) . '</button></form>';
 	}
 
 	private static function plan_html( $plan, $failed ) {
@@ -102,7 +107,7 @@ final class MonthlyPage {
 		if ( $payments ) {
 			$html .= '<h2>' . esc_html__( 'Payments', 'bachs-donations' ) . '</h2><ul class="bachs-monthly-payments">';
 			foreach ( $payments as $payment ) {
-				$html .= '<li><span>' . esc_html( self::date( $payment['created_at'] ) ) . '</span><span>' . esc_html( Money::format( $payment['amount'], $payment['currency'] ) ) . '</span></li>';
+				$html .= '<li><span>' . esc_html( self::date( $payment['created_at'] ) ) . '</span><span>' . esc_html( Money::format( $payment['amount'], $payment['currency'] ) ) . ( Receipts::available( $payment ) ? ' · <a href="' . esc_url( Receipts::gift_url( $payment ) ) . '" aria-label="' . esc_attr( sprintf( __( 'Receipt for %s', 'bachs-donations' ), self::date( $payment['created_at'] ) ) ) . '">' . esc_html__( 'Receipt', 'bachs-donations' ) . '</a>' : '' ) . '</span></li>';
 			}
 			$html .= '</ul>';
 		}
@@ -117,7 +122,7 @@ final class MonthlyPage {
 	}
 
 	/** Draw the document and stop. $content is escaped HTML. */
-	private static function page( $title, $content, $status = 200 ) {
+	public static function page( $title, $content, $status = 200 ) {
 		defined( 'DONOTCACHEPAGE' ) || define( 'DONOTCACHEPAGE', true );
 		status_header( $status );
 		nocache_headers();

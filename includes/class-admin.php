@@ -212,6 +212,13 @@ final class Admin {
 		if ( '' !== $donation['charge_id'] ) {
 			echo '<dt>' . esc_html__( 'Bachs payment', 'bachs-donations' ) . '</dt><dd><code>' . esc_html( $donation['charge_id'] ) . '</code></dd>';
 		}
+		if ( (int) $donation['receipt_number'] ) {
+			echo '<dt>' . esc_html__( 'Receipt number', 'bachs-donations' ) . '</dt><dd>' . esc_html( Receipts::format_number( $donation['receipt_number'], $donation['environment'] ) ) . '</dd>';
+		}
+		if ( Receipts::available( $donation ) && '' !== $donation['donor_email'] ) {
+			$year = Receipts::year( $donation );
+			echo '<dt>' . esc_html__( 'Yearly summary', 'bachs-donations' ) . '</dt><dd><a href="' . esc_url( Receipts::admin_url( $donation, $year ) ) . '">' . esc_html( sprintf( __( 'All gifts in %s (PDF)', 'bachs-donations' ), $year ) ) . '</a></dd>';
+		}
 		echo '</dl></details></td>';
 		echo '<td data-label="' . esc_attr( $heads[1] ) . '"><strong>' . esc_html( Money::format( $donation['amount'], $donation['currency'] ) ) . '</strong>' . ( 'once' !== $donation['frequency'] ? ' <span class="bachs-badge">' . esc_html__( 'Monthly', 'bachs-donations' ) . '</span>' : '' );
 		if ( (float) $donation['refunded_amount'] > 0 ) {
@@ -225,6 +232,8 @@ final class Admin {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="bachs_donations_reconcile"><input type="hidden" name="donation_id" value="' . esc_attr( (string) $donation['id'] ) . '">';
 			wp_nonce_field( 'bachs_donations_reconcile_' . (int) $donation['id'] );
 			echo '<button class="button button-small">' . esc_html__( 'Check with Bachs', 'bachs-donations' ) . '</button></form>';
+		} elseif ( Receipts::available( $donation ) ) {
+			echo '<a class="button button-small" href="' . esc_url( Receipts::admin_url( $donation ) ) . '">' . esc_html__( 'Receipt', 'bachs-donations' ) . '</a>';
 		}
 		echo '</td></tr>';
 	}

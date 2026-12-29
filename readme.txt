@@ -4,7 +4,7 @@ Tags: donations, charity, ngo, payments, bachs
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Create and publish donation forms for one-time USD and NGN gifts, and monthly US
 
 Bachs Donations lets site administrators create donation forms with a focused modal builder, live preview, per-form colors and layout, currencies, payment methods, suggested amounts, configurable donor fields including custom questions, and optional fundraising goals. Forms publish as public cause pages. Payments use Bachs hosted checkout, signed webhooks, and checkout reconciliation. It supports USD card donations and NGN card or bank transfer donations, subject to the merchant's Bachs account setup.
 
-It also recovers gifts whose webhook was lost, records refunds and disputes, and can email donors and your team. Donors can stop a monthly gift themselves, without an account. See README.md for installation, configuration, security, and privacy details.
+It also recovers gifts whose webhook was lost, records refunds and disputes, and can email donors and your team. Donors can stop a monthly gift themselves, without an account. Optional PDF receipts cover each gift and each year. See README.md for installation, configuration, security, and privacy details.
 
 == Installation ==
 
@@ -27,6 +27,11 @@ It also recovers gifts whose webhook was lost, records refunds and disputes, and
 7. Open Fundraising > Reports to review date-filtered gifts, confirmation rate, USD and NGN totals, daily performance, top forms, or export a CSV.
 
 == Changelog ==
+
+= 0.7.0 =
+* Added PDF receipts for each gift and yearly summaries for each donor. They start switched off. Turn them on under Payment Setup > Receipts.
+* Added receipt links to the thank-you page, thank-you email, and monthly gift page, and a way to ask for all receipts by email.
+* Added receipt and yearly summary downloads to the Donations list, and a receipt number column to the CSV.
 
 = 0.6.0 =
 * Added monthly gifts by card in US dollars. Donors choose once or monthly, and Bachs charges the card.

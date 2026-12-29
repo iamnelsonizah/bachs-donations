@@ -6,7 +6,7 @@ site="${1:?Give the path of the site made by tests/setup.sh}"
 shift
 here="$(cd "$(dirname "$0")" && pwd)"
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(payments monthly donors admin upgrade)
+[ ${#suites[@]} -eq 0 ] && suites=(payments monthly donors receipts admin upgrade)
 logs="$(mktemp -d)"
 failed=0
 # Update the tables once, before the suites start together.

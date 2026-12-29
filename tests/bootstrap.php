@@ -54,7 +54,7 @@ add_filter( 'pre_wp_mail', static function ( $sent, $mail ) {
 }, 10, 2 );
 // Emails wait for cron on a real site. Here they are sent at once.
 add_filter( 'pre_schedule_event', static function ( $result, $event ) {
-	if ( in_array( $event->hook, array( BachsDonations\Emails::HOOK, BachsDonations\Emails::LINKS_HOOK ), true ) ) {
+	if ( in_array( $event->hook, array( BachsDonations\Emails::HOOK, BachsDonations\Emails::LINKS_HOOK, BachsDonations\Emails::RECEIPTS_HOOK ), true ) ) {
 		do_action_ref_array( $event->hook, $event->args );
 		return true;
 	}

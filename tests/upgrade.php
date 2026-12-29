@@ -12,7 +12,7 @@ $table        = $wpdb->prefix . 'bachs_donations';
 Store::install();
 BachsDonations\MonthlyStore::install();
 // Take the table back to 0.4.0.
-foreach ( array( 'environment', 'refunded_amount', 'dispute', 'paid_at', 'next_check_at', 'check_count', 'frequency', 'plan_id' ) as $column ) {
+foreach ( array( 'environment', 'refunded_amount', 'dispute', 'paid_at', 'next_check_at', 'check_count', 'frequency', 'plan_id', 'receipt_number' ) as $column ) {
 	$wpdb->query( "ALTER TABLE $table DROP COLUMN $column" ); // phpcs:ignore WordPress.DB
 }
 $insert = static function ( $status, $checkout ) use ( $wpdb, $table ) {

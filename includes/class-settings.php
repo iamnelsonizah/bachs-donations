@@ -66,9 +66,16 @@ final class Settings {
 
 		self::card_start( __( 'Emails', 'bachs-donations' ), __( 'Sent once a gift is confirmed. Monthly donors always get an email when their gift starts and when it ends, because it holds the link to stop it.', 'bachs-donations' ) );
 		echo '<tr><th>' . esc_html__( 'Donors', 'bachs-donations' ) . '</th><td><label><input type="checkbox" name="settings[donor_email]" value="1" ' . checked( self::email( 'donor_email' ), true, false ) . '> ' . esc_html__( 'Send a thank-you email', 'bachs-donations' ) . '</label></td></tr>';
-		echo '<tr><th><label for="bachs-donor-message">' . esc_html__( 'Thank-you message', 'bachs-donations' ) . '</label></th><td><textarea id="bachs-donor-message" class="large-text" rows="4" maxlength="2000" name="settings[donor_message]">' . esc_textarea( self::email( 'donor_message' ) ) . '</textarea><p class="description">' . esc_html__( 'The amount, date and reference are added below your message. This is not a tax receipt.', 'bachs-donations' ) . '</p></td></tr>';
+		echo '<tr><th><label for="bachs-donor-message">' . esc_html__( 'Thank-you message', 'bachs-donations' ) . '</label></th><td><textarea id="bachs-donor-message" class="large-text" rows="4" maxlength="2000" name="settings[donor_message]">' . esc_textarea( self::email( 'donor_message' ) ) . '</textarea><p class="description">' . esc_html__( 'The amount, date and reference are added below your message.', 'bachs-donations' ) . '</p></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Your team', 'bachs-donations' ) . '</th><td><label><input type="checkbox" name="settings[staff_email]" value="1" ' . checked( self::email( 'staff_email' ), true, false ) . '> ' . esc_html__( 'Tell us about new gifts, disputes, and monthly gifts that end', 'bachs-donations' ) . '</label></td></tr>';
 		echo '<tr><th><label for="bachs-staff-address">' . esc_html__( 'Send to', 'bachs-donations' ) . '</label></th><td><input id="bachs-staff-address" class="regular-text" type="email" name="settings[staff_address]" value="' . esc_attr( self::email( 'staff_address' ) ) . '"></td></tr></tbody></table></section>';
+
+		self::card_start( __( 'Receipts', 'bachs-donations' ), __( 'A PDF receipt for each gift, and a summary of each year. Donors download them from the thank-you page and emails, or ask for a link by email. Whether a receipt counts for tax depends on your country and your registration, so check what yours has to say.', 'bachs-donations' ) );
+		echo '<tr><th>' . esc_html__( 'Donors', 'bachs-donations' ) . '</th><td><label><input type="checkbox" name="settings[receipts]" value="1" ' . checked( self::receipt( 'receipts' ), true, false ) . '> ' . esc_html__( 'Offer PDF receipts', 'bachs-donations' ) . '</label></td></tr>';
+		echo '<tr><th><label for="bachs-receipt-name">' . esc_html__( 'Organization name', 'bachs-donations' ) . '</label></th><td><input id="bachs-receipt-name" class="regular-text" type="text" maxlength="150" name="settings[receipt_name]" value="' . esc_attr( self::receipt( 'receipt_name' ) ) . '"><p class="description">' . esc_html__( 'Your registered name, as it should appear on receipts.', 'bachs-donations' ) . '</p></td></tr>';
+		echo '<tr><th><label for="bachs-receipt-address">' . esc_html__( 'Address', 'bachs-donations' ) . '</label></th><td><textarea id="bachs-receipt-address" class="large-text" rows="3" maxlength="300" name="settings[receipt_address]">' . esc_textarea( self::receipt( 'receipt_address' ) ) . '</textarea></td></tr>';
+		echo '<tr><th><label for="bachs-receipt-registration">' . esc_html__( 'Registration number', 'bachs-donations' ) . '</label></th><td><input id="bachs-receipt-registration" class="regular-text" type="text" maxlength="100" name="settings[receipt_registration]" value="' . esc_attr( self::receipt( 'receipt_registration' ) ) . '"><p class="description">' . esc_html__( 'Your charity, company or tax number, if you have one.', 'bachs-donations' ) . '</p></td></tr>';
+		echo '<tr><th><label for="bachs-receipt-note">' . esc_html__( 'Note at the bottom', 'bachs-donations' ) . '</label></th><td><textarea id="bachs-receipt-note" class="large-text" rows="3" maxlength="1000" name="settings[receipt_note]">' . esc_textarea( self::receipt( 'receipt_note' ) ) . '</textarea><p class="description">' . esc_html__( 'Use this for wording your tax office asks for, and how to reach you.', 'bachs-donations' ) . ' <a href="' . esc_url( Receipts::admin_url( array( 'id' => 0 ) ) ) . '">' . esc_html__( 'Download a sample', 'bachs-donations' ) . '</a> ' . esc_html__( '(save your changes first)', 'bachs-donations' ) . '</p></td></tr></tbody></table></section>';
 		submit_button( __( 'Save settings', 'bachs-donations' ) );
 		echo '</form></div>';
 	}
@@ -192,6 +199,11 @@ final class Settings {
 		$settings['donor_email']   = '1' === $text( 'donor_email' );
 		$settings['staff_email']   = '1' === $text( 'staff_email' );
 		$settings['donor_message'] = substr( sanitize_textarea_field( $text( 'donor_message' ) ), 0, 2000 );
+		$settings['receipts']      = '1' === $text( 'receipts' );
+		foreach ( array( 'receipt_name' => 150, 'receipt_address' => 300, 'receipt_registration' => 100, 'receipt_note' => 1000 ) as $name => $length ) {
+			$value             = in_array( $name, array( 'receipt_address', 'receipt_note' ), true ) ? sanitize_textarea_field( $text( $name ) ) : sanitize_text_field( $text( $name ) );
+			$settings[ $name ] = mb_substr( $value, 0, $length );
+		}
 		$address                   = sanitize_email( $text( 'staff_address' ) );
 		if ( is_email( $address ) ) {
 			$settings['staff_address'] = $address;
@@ -214,6 +226,16 @@ final class Settings {
 		);
 		$options = self::all();
 		return isset( $options[ $name ] ) && '' !== $options[ $name ] ? $options[ $name ] : $defaults[ $name ];
+	}
+
+	/** Return one receipt setting, with its default. */
+	public static function receipt( $name ) {
+		$options = self::all();
+		if ( 'receipts' === $name ) {
+			return ! empty( $options['receipts'] );
+		}
+		$value = isset( $options[ $name ] ) ? (string) $options[ $name ] : '';
+		return '' === $value && 'receipt_name' === $name ? wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) : $value;
 	}
 
 	/** Whether wp-config.php sets this secret. */
