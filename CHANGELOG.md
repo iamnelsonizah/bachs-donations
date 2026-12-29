@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.6.0
+
+- Added monthly gifts by card in US dollars. Donors choose once or monthly, and Bachs charges the card.
+- Added a private page where donors see and stop their monthly gift without an account, and a way to ask for the link by email.
+- Added a Monthly gifts screen with search and a Stop button, a monthly total on the dashboard, and a Type column in the CSV.
+- Added recovery of monthly payments whose webhook never arrived.
+- Changed the webhook events. Choose **Reconnect** under **Payment Setup** to add subscriptions and invoices.
+
+## 0.5.0
+
+- Fixed gifts that were never marked as paid. Version 0.4.0 compared amounts in two different formats, so an exact payment never matched. After updating, unfinished gifts are checked with Bachs again and real ones are recovered.
+- Fixed Payment Setup and Donation Forms, which opened a "page does not exist" error from the menu.
+- Fixed a crash on every page after updating the plugin.
+- Fixed gifts paid by a card in another currency, and transfers that sent more than was asked, staying unpaid.
+- Fixed Sandbox gifts counting towards Live goals and reports.
+- Fixed donors on cached pages getting an "expired link" error, and large groups behind one connection being blocked.
+- Fixed forms losing their author and publish date when someone else edited them.
+- Fixed the short introduction never showing on the public page, missing styles in widgets and page builders, and messages appearing in every form on a page.
+- Added automatic recovery of gifts whose webhook never arrived.
+- Added refunds and disputes from Bachs.
+- Added optional thank-you emails for donors and alerts for your team.
+- Added setup steps with a connection test and one-click webhook registration.
+- Added a Donation form block, and duplicate, trash with undo, and preview for forms.
+- Added search, filters, and paging to the donations list, and totals to the dashboard.
+- Redesigned the donor form, thank-you message, and admin screens.
+- Added automated tests and a GitHub check that runs them.
+- Changed the webhook events. Choose **Reconnect** under **Payment Setup** to add refunds and disputes.
+
 ## 0.4.0
 
 - Replaced the editor-first fundraiser flow with a focused, accessible modal builder and live preview.

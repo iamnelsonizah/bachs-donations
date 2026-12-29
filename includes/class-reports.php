@@ -20,7 +20,7 @@ final class Reports {
 
 	/** Register the admin report and its authenticated export endpoint. */
 	public static function register_hooks() {
-		add_action( 'admin_menu', array( __CLASS__, 'register_page' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 12 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_post_bachs_donations_export_csv', array( __CLASS__, 'export_csv' ) );
 	}
@@ -56,8 +56,8 @@ final class Reports {
 		$summary = self::summarize( $summary_rows );
 		$daily = self::group_daily( $daily_rows );
 
-		echo '<div class="wrap"><h1>' . esc_html__( 'Fundraising Reports', 'bachs-donations' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Track confirmed gifts and checkout attempts by date, currency, and donation form. USD and NGN are never added together.', 'bachs-donations' ) . '</p>';
+		echo '<div class="wrap bachs-fundraising"><h1>' . esc_html__( 'Fundraising Reports', 'bachs-donations' ) . ' ' . Admin::mode_badge() . '</h1>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<p>' . esc_html__( 'Track confirmed gifts and checkout attempts by date, currency, and donation form. Refunds are taken off, and USD and NGN are never added together.', 'bachs-donations' ) . '</p>';
 		if ( ! empty( $range['error'] ) ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html( $range['error'] ) . '</p></div>';
 		}
@@ -77,8 +77,8 @@ final class Reports {
 			$average = $currency_summary['paid'] > 0 ? $currency_summary['amount'] / $currency_summary['paid'] : 0;
 			self::metric_card(
 				sprintf( __( '%s raised', 'bachs-donations' ), $code ),
-				$code . ' ' . number_format_i18n( $currency_summary['amount'], 2 ),
-				sprintf( __( '%1$s gifts · %2$s average', 'bachs-donations' ), number_format_i18n( $currency_summary['paid'] ), $code . ' ' . number_format_i18n( $average, 2 ) )
+				Money::format( $currency_summary['amount'], $code ),
+				sprintf( __( '%1$s gifts · %2$s average', 'bachs-donations' ), number_format_i18n( $currency_summary['paid'] ), Money::format( $average, $code ) )
 			);
 		}
 		echo '</div>';
@@ -121,13 +121,18 @@ final class Reports {
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=bachs-donations-report-' . $range['from'] . '-to-' . $range['to'] . '.csv' );
 		$output = fopen( 'php://output', 'w' );
-		fputcsv( $output, array( 'Date (UTC)', 'Donation form', 'Reference', 'Currency', 'Amount', 'Status', 'Donor name', 'Donor email', 'Donor phone', 'Additional responses (JSON)' ) );
+		fwrite( $output, "\xEF\xBB\xBF" ); // Lets Excel read accents and naira signs.
+		fputcsv( $output, array( 'Date (UTC)', 'Donation form', 'Reference', 'Currency', 'Amount', 'Refunded', 'Type', 'Status', 'Donor name', 'Donor email', 'Donor phone', 'Additional responses (JSON)' ), ',', '"', '' );
 		$offset = 0;
 		$limit = 500;
 		while ( true ) {
 			$rows = DonationsStore::report_export_rows( $range['start_utc'], $range['end_utc'], $currency, $limit, $offset );
 			foreach ( $rows as $row ) {
-				fputcsv( $output, array_map( array( __CLASS__, 'safe_csv_cell' ), array_values( $row ) ) );
+				$types                  = array( 'once' => 'One-time', 'month' => 'Monthly (first)', 'renewal' => 'Monthly' );
+				$row['frequency']       = isset( $types[ $row['frequency'] ] ) ? $types[ $row['frequency'] ] : $row['frequency'];
+				$row['amount']          = number_format( (float) $row['amount'], 2, '.', '' );
+				$row['refunded_amount'] = number_format( (float) $row['refunded_amount'], 2, '.', '' );
+				fputcsv( $output, array_map( array( __CLASS__, 'safe_csv_cell' ), array_values( $row ) ), ',', '"', '' );
 			}
 			if ( count( $rows ) < $limit ) {
 				break;
@@ -190,24 +195,26 @@ final class Reports {
 
 	/** Convert grouped status rows into period and currency metrics. */
 	private static function summarize( $rows ) {
-		$result = array( 'attempts' => 0, 'paid' => 0, 'rate' => 0, 'currencies' => array() );
+		$result = array( 'attempts' => 0, 'paid' => 0, 'renewals' => 0, 'rate' => 0, 'currencies' => array() );
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 			$code = isset( $row['currency'] ) ? strtoupper( sanitize_text_field( $row['currency'] ) ) : '';
 			if ( '' === $code ) {
 				continue;
 			}
 			$count = absint( $row['donation_count'] );
-			$result['attempts'] += $count;
+			$renewals = absint( $row['renewal_count'] );
+			$result['attempts'] += $count - $renewals;
 			if ( ! isset( $result['currencies'][ $code ] ) ) {
 				$result['currencies'][ $code ] = array( 'paid' => 0, 'amount' => 0 );
 			}
-			if ( 'paid' === $row['status'] ) {
+			if ( DonationsStore::is_received( $row['status'] ) ) {
 				$result['paid'] += $count;
+				$result['renewals'] += $renewals;
 				$result['currencies'][ $code ]['paid'] += $count;
 				$result['currencies'][ $code ]['amount'] += (float) $row['paid_total'];
 			}
 		}
-		$result['rate'] = $result['attempts'] > 0 ? ( $result['paid'] / $result['attempts'] ) * 100 : 0;
+		$result['rate'] = $result['attempts'] > 0 ? ( ( $result['paid'] - $result['renewals'] ) / $result['attempts'] ) * 100 : 0;
 		return $result;
 	}
 
@@ -257,7 +264,7 @@ final class Reports {
 			foreach ( $codes as $code ) {
 				$amount = $values[ $code ]['amount'];
 				$percent = $max[ $code ] > 0 ? ( $amount / $max[ $code ] ) * 100 : 0;
-				echo '<td>' . esc_html( number_format_i18n( $values[ $code ]['count'] ) ) . '</td><td><strong>' . esc_html( $code . ' ' . number_format_i18n( $amount, 2 ) ) . '</strong><progress max="100" value="' . esc_attr( (string) $percent ) . '" aria-label="' . esc_attr( sprintf( __( '%1$s percent of the highest daily %2$s total in this range', 'bachs-donations' ), number_format_i18n( $percent, 0 ), $code ) ) . '"></progress></td>';
+				echo '<td>' . esc_html( number_format_i18n( $values[ $code ]['count'] ) ) . '</td><td><strong>' . esc_html( Money::format( $amount, $code ) ) . '</strong><progress max="100" value="' . esc_attr( (string) $percent ) . '" aria-label="' . esc_attr( sprintf( __( '%1$s percent of the highest daily %2$s total in this range', 'bachs-donations' ), number_format_i18n( $percent, 0 ), $code ) ) . '"></progress></td>';
 			}
 			echo '</tr>';
 		}
@@ -269,7 +276,7 @@ final class Reports {
 		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Donation form', 'bachs-donations' ) . '</th><th>' . esc_html__( 'Currency', 'bachs-donations' ) . '</th><th>' . esc_html__( 'Confirmed gifts', 'bachs-donations' ) . '</th><th>' . esc_html__( 'Raised', 'bachs-donations' ) . '</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
 			$title = '' !== (string) $row['campaign_title'] ? $row['campaign_title'] : __( 'General donation form', 'bachs-donations' );
-			echo '<tr><td>' . esc_html( $title ) . '</td><td>' . esc_html( $row['currency'] ) . '</td><td>' . esc_html( number_format_i18n( absint( $row['gift_count'] ) ) ) . '</td><td><strong>' . esc_html( $row['currency'] . ' ' . number_format_i18n( (float) $row['total'], 2 ) ) . '</strong></td></tr>';
+			echo '<tr><td>' . esc_html( $title ) . '</td><td>' . esc_html( $row['currency'] ) . '</td><td>' . esc_html( number_format_i18n( absint( $row['gift_count'] ) ) ) . '</td><td><strong>' . esc_html( Money::format( $row['total'], $row['currency'] ) ) . '</strong></td></tr>';
 		}
 		echo '</tbody></table>';
 	}

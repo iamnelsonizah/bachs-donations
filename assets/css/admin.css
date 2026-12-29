@@ -2,192 +2,227 @@
 	max-width: 1200px;
 }
 
-.bachs-fundraising-actions {
+.bachs-fundraising h1 {
+	padding-bottom: 12px;
+}
+
+.bachs-heading {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
-	margin: 20px 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
 }
 
-.bachs-fundraising-actions .button {
-	margin: 0;
-}
-
-.bachs-payment-status {
-	max-width: 810px;
-	margin: 16px 0;
-	padding: 15px 18px;
-	border: 1px solid #d8e4dd;
-	border-left: 4px solid #c08b2c;
-	border-radius: 7px;
-	background: #fff;
-}
-
-.bachs-payment-status--ready {
-	border-left-color: #17834e;
-}
-
-.bachs-payment-status > strong {
-	font-size: 14px;
-}
-
-.bachs-payment-status p {
-	margin: 6px 0 10px;
-	color: #59665f;
-}
-
-.bachs-payment-status a:not(.button) {
-	font-weight: 600;
-}
-
-.bachs-fundraising-setup {
-	max-width: 850px;
-	margin: 20px 0;
-	padding: 18px 22px;
-	border: 1px solid #dcdcde;
-	border-radius: 8px;
-	background: #fff;
-}
-
-.bachs-fundraising-setup h2 {
-	margin-top: 0;
-}
-
-.bachs-fundraising-setup ol {
-	margin-left: 1.4em;
-}
-
-.bachs-fundraising-setup li {
-	margin-bottom: 8px;
-	line-height: 1.5;
-}
-
-.bachs-fundraising-cards {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-	gap: 14px;
-	margin: 20px 0;
-}
-
+.bachs-card,
 .bachs-fundraising-card {
-	padding: 16px 20px;
 	border: 1px solid #dcdcde;
 	border-radius: 8px;
 	background: #fff;
 }
 
-.bachs-fundraising-card p {
-	margin: 0 0 8px;
-	color: #50575e;
+.bachs-card {
+	margin: 16px 0;
+	padding: 18px 22px;
 }
 
-.bachs-fundraising-card strong {
-	font-size: 26px;
+.bachs-card h2 {
+	margin: 0 0 4px;
+	font-size: 15px;
 }
 
-.bachs-payment-setup {
-	max-width: 1050px;
-}
-
-.bachs-payment-intro {
-	max-width: 760px;
-	font-size: 14px;
-	line-height: 1.6;
-}
-
-.bachs-connection-card {
-	display: flex;
-	align-items: flex-start;
-	gap: 16px;
-	margin: 20px 0;
-	padding: 19px 22px;
-	border: 1px solid #d6e3dc;
-	border-radius: 10px;
-	background: #fff;
-}
-
-.bachs-connection-card__icon {
-	width: 38px;
-	height: 38px;
-	flex: 0 0 38px;
-	border-radius: 10px;
-	background: #eaf4ef;
-	color: #176b52;
-	font-size: 21px;
-	line-height: 38px;
+.bachs-empty {
+	padding: 36px 22px;
 	text-align: center;
 }
 
-.bachs-connection-card h2 {
-	margin: 0 0 6px;
-	font-size: 16px;
+/* Setup steps */
+.bachs-steps {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
-.bachs-connection-card p {
-	margin: 0 0 8px;
-	color: #59665f;
+.bachs-steps li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 12px;
+	margin: 0;
+	padding: 14px 0;
+	border-top: 1px solid #f0f0f1;
 }
 
-.bachs-connection-card__status {
-	margin-left: auto;
-	padding: 5px 10px;
-	border-radius: 20px;
-	font-size: 11px;
-	font-weight: 700;
-	white-space: nowrap;
+.bachs-steps li:first-child {
+	border-top: 0;
 }
 
-.bachs-connection-card__status.is-ready {
-	background: #e6f4ec;
-	color: #14643e;
+.bachs-steps li > div {
+	flex: 1 1 260px;
+	min-width: 0;
 }
 
-.bachs-connection-card__status.is-needed {
-	background: #fff5de;
-	color: #795100;
+.bachs-steps p {
+	margin: 3px 0 0;
+	color: #50575e;
 }
 
-.bachs-payment-setup .form-table h2 {
-	margin: 12px 0 2px;
+.bachs-step-mark {
+	display: grid;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	place-items: center;
+	border: 2px solid #a7aaad;
+	border-radius: 50%;
+	box-sizing: border-box;
+	color: #fff;
+	font-size: 12px;
+	line-height: 1;
 }
 
-.bachs-webhook-setup {
-	margin: 18px 0;
-	padding: 18px 20px;
-	border: 1px solid #d6e3dc;
-	border-radius: 9px;
-	background: #fff;
+.bachs-steps .is-done .bachs-step-mark {
+	border-color: #17734f;
+	background: #17734f;
 }
 
-.bachs-webhook-setup h2 {
-	margin-top: 0;
+.bachs-steps .is-done .bachs-step-mark::before {
+	content: "\2713";
 }
 
 .bachs-webhook-copy {
 	display: flex;
-	align-items: center;
-	gap: 12px;
 	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
 }
 
 .bachs-webhook-copy code {
-	padding: 8px 10px;
-	background: #f4f7f5;
-	word-break: break-all;
+	padding: 5px 8px;
+	overflow-wrap: anywhere;
 }
 
-.bachs-donation-extra-responses {
-	margin-top: 7px;
+.bachs-setting-choice {
+	display: block;
+	margin-bottom: 6px;
+}
+
+/* Figures */
+.bachs-fundraising-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+	gap: 14px;
+	margin: 16px 0;
+}
+
+.bachs-fundraising-card {
+	padding: 16px 20px;
+}
+
+.bachs-fundraising-card p {
+	margin: 0 0 6px;
+	color: #50575e;
+}
+
+.bachs-fundraising-card strong {
+	display: block;
+	font-size: 26px;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+.bachs-fundraising-card small {
+	color: #50575e;
+	font-size: 13px;
+}
+
+.bachs-recent {
+	margin: 10px 0 0;
+}
+
+.bachs-recent li {
+	display: grid;
+	grid-template-columns: 110px 1fr 1fr 130px;
+	gap: 12px;
+	margin: 0;
+	padding: 10px 0;
+	border-top: 1px solid #f0f0f1;
+}
+
+.bachs-recent span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bachs-recent time {
+	text-align: right;
+	color: #50575e;
+}
+
+/* Badges */
+.bachs-badge {
+	display: inline-block;
+	padding: 3px 9px;
+	border-radius: 20px;
+	background: #f0f0f1;
+	color: #3c434a;
 	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.bachs-badge--paid,
+.bachs-badge--dispute-won {
+	background: #e2f3ea;
+	color: #10593a;
+}
+
+.bachs-badge--pending,
+.bachs-badge--test {
+	background: #fcefc9;
+	color: #6b4a00;
+}
+
+.bachs-badge--failed,
+.bachs-badge--session_error,
+.bachs-badge--dispute-open,
+.bachs-badge--dispute-lost {
+	background: #fbe6e5;
+	color: #8a1f1b;
+}
+
+/* Donations list */
+.bachs-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 4px 0 14px;
+}
+
+.bachs-filters input[type="search"] {
+	width: 250px;
+	max-width: 100%;
+}
+
+.bachs-filters select {
+	max-width: 220px;
+}
+
+.bachs-ledger td {
+	vertical-align: top;
 }
 
 .bachs-donation-extra-responses summary {
-	color: #176b52;
+	color: #2271b1;
 	cursor: pointer;
 }
 
 .bachs-donation-extra-responses dl {
-	margin: 7px 0 0;
+	margin: 6px 0 0;
 }
 
 .bachs-donation-extra-responses dt {
@@ -196,5 +231,59 @@
 
 .bachs-donation-extra-responses dd {
 	margin: 1px 0 7px;
-	color: #50575e;
+	overflow-wrap: anywhere;
+}
+
+.bachs-pages {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.bachs-form-link {
+	margin-left: 6px;
+}
+
+.bachs-form-link--trash {
+	color: #b32d2e;
+}
+
+@media (max-width: 782px) {
+	.bachs-recent li {
+		grid-template-columns: 1fr auto;
+	}
+
+	.bachs-ledger thead,
+	.bachs-forms-table thead {
+		display: none;
+	}
+
+	.bachs-ledger tr,
+	.bachs-ledger td,
+	.bachs-forms-table tr,
+	.bachs-forms-table td {
+		display: block;
+	}
+
+	.bachs-ledger td,
+	.bachs-forms-table td {
+		padding: 6px 14px;
+	}
+
+	.bachs-ledger tr,
+	.bachs-forms-table tr {
+		padding: 8px 0;
+	}
+}
+
+.bachs-forms-table .button,
+.bachs-forms-table .button-link,
+.bachs-form-link {
+	vertical-align: middle;
+}
+
+.bachs-row-actions form {
+	display: inline-block;
 }

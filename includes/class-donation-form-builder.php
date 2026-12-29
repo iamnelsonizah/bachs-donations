@@ -19,6 +19,7 @@ final class DonationFormBuilder {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_post_bachs_donations_save_form', array( __CLASS__, 'save' ) );
+		add_action( 'admin_post_bachs_donations_form_action', array( __CLASS__, 'form_action' ) );
 	}
 
 	/** Add the forms workspace beside dashboard, donations, reports, and settings. */
@@ -44,6 +45,7 @@ final class DonationFormBuilder {
 				'imageAlt'    => __( 'Selected fundraiser image', 'bachs-donations' ),
 				'canPublish'  => current_user_can( 'publish_posts' ),
 				'reviewLabel' => __( 'Submit for review', 'bachs-donations' ),
+				'discard'     => __( 'Close without saving your changes?', 'bachs-donations' ),
 			)
 		);
 	}
@@ -58,7 +60,7 @@ final class DonationFormBuilder {
 				'post_type'      => DonationForms::POST_TYPE,
 				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
 				'posts_per_page' => 100,
-				'orderby'        => 'date',
+				'orderby'        => 'modified',
 				'order'          => 'DESC',
 			)
 		);
@@ -86,7 +88,7 @@ final class DonationFormBuilder {
 		$summary = DonationsStore::campaign_summary( (int) $form->ID );
 		$totals = array();
 		foreach ( $summary['totals'] as $currency => $amount ) {
-			$totals[] = $currency . ' ' . number_format_i18n( $amount, 2 );
+			$totals[] = Money::format( $amount, $currency );
 		}
 		$payload = array(
 			'id'                 => (int) $form->ID,
@@ -109,12 +111,64 @@ final class DonationFormBuilder {
 		echo '<tr><td><strong>' . esc_html( $form->post_title ) . '</strong><br><code>' . esc_html( $shortcode ) . '</code></td><td><span class="bachs-form-status bachs-form-status--' . esc_attr( $form->post_status ) . '">' . esc_html( $status ) . '</span></td><td>' . esc_html( implode( ', ', $config['currencies'] ) ) . '</td><td>' . esc_html( number_format_i18n( $summary['count'] ) ) . '</td><td>' . esc_html( empty( $totals ) ? '—' : implode( ' / ', $totals ) ) . '</td><td class="bachs-form-actions">';
 		if ( 'publish' === $form->post_status ) {
 			echo '<a class="button" href="' . esc_url( get_permalink( $form ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'View page', 'bachs-donations' ) . '</a> ';
+		} else {
+			echo '<a class="button" href="' . esc_url( get_preview_post_link( $form ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Preview', 'bachs-donations' ) . '</a> ';
 		}
-		echo '<button type="button" class="button" data-bachs-edit-form="' . esc_attr( $payload_json ) . '">' . esc_html__( 'Edit', 'bachs-donations' ) . '</button> <button type="button" class="button-link" data-bachs-copy="' . esc_attr( $shortcode ) . '">' . esc_html__( 'Copy shortcode', 'bachs-donations' ) . '</button></td></tr>';
+		echo '<button type="button" class="button" data-bachs-edit-form="' . esc_attr( $payload_json ) . '">' . esc_html__( 'Edit', 'bachs-donations' ) . '</button> <button type="button" class="button-link" data-bachs-copy="' . esc_attr( $shortcode ) . '">' . esc_html__( 'Copy shortcode', 'bachs-donations' ) . '</button> ';
+		echo self::action_link( 'duplicate', $form->ID, __( 'Duplicate', 'bachs-donations' ) ); // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( current_user_can( 'delete_post', $form->ID ) ) {
+			echo ' ' . self::action_link( 'trash', $form->ID, __( 'Trash', 'bachs-donations' ) ); // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</td></tr>';
+	}
+
+	/** Return a link that duplicates, trashes, or restores a form. */
+	private static function action_link( $action, $form_id, $label ) {
+		$url = wp_nonce_url( admin_url( 'admin-post.php?action=bachs_donations_form_action&do=' . $action . '&form_id=' . (int) $form_id ), 'bachs_donations_form_' . $action . $form_id );
+		return '<a class="bachs-form-link bachs-form-link--' . esc_attr( $action ) . '" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+	}
+
+	/** Duplicate, trash, or restore a form. Its donations are never touched. */
+	public static function form_action() {
+		$do      = isset( $_GET['do'] ) ? sanitize_key( $_GET['do'] ) : '';
+		$form_id = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0;
+		check_admin_referer( 'bachs_donations_form_' . $do . $form_id );
+		$form = get_post( $form_id );
+		if ( ! $form instanceof \WP_Post || DonationForms::POST_TYPE !== $form->post_type || ! current_user_can( 'duplicate' === $do ? 'edit_post' : 'delete_post', $form_id ) ) {
+			wp_die( esc_html__( 'You are not allowed to change this donation form.', 'bachs-donations' ) );
+		}
+		if ( 'trash' === $do ) {
+			wp_trash_post( $form_id );
+			self::redirect_with_notice( 'trashed', '1', $form_id );
+		}
+		if ( 'restore' === $do ) {
+			$status = get_post_meta( $form_id, '_wp_trash_meta_status', true );
+			$keep   = static function ( $new_status ) use ( $status ) {
+				return $status && ( 'publish' !== $status || current_user_can( 'publish_posts' ) ) ? $status : $new_status;
+			};
+			add_filter( 'wp_untrash_post_status', $keep );
+			wp_untrash_post( $form_id );
+			remove_filter( 'wp_untrash_post_status', $keep );
+			self::redirect_with_notice( 'saved', '1', $form_id );
+		}
+		if ( 'duplicate' === $do ) {
+			$copy = wp_insert_post( wp_slash( array( 'post_type' => DonationForms::POST_TYPE, 'post_status' => 'draft', 'post_title' => sprintf( __( '%s (copy)', 'bachs-donations' ), $form->post_title ), 'post_content' => $form->post_content, 'post_excerpt' => $form->post_excerpt ) ) );
+			if ( $copy ) {
+				update_post_meta( $copy, DonationForms::META_KEY, wp_slash( get_post_meta( $form_id, DonationForms::META_KEY, true ) ) );
+				if ( has_post_thumbnail( $form_id ) ) {
+					set_post_thumbnail( $copy, get_post_thumbnail_id( $form_id ) );
+				}
+			}
+			self::redirect_with_notice( 'saved', '1', (int) $copy );
+		}
+		self::redirect_with_notice( 'error', 'action' );
 	}
 
 	/** Explain a successful save or a common missing-payment-setup issue. */
 	private static function render_notices() {
+		if ( isset( $_GET['trashed'], $_GET['form_id'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Form moved to the trash. Its donations are kept.', 'bachs-donations' ) . ' ' . self::action_link( 'restore', absint( $_GET['form_id'] ), __( 'Undo', 'bachs-donations' ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
 		if ( isset( $_GET['saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['saved'] ) ) ) {
 			$form_id = isset( $_GET['form_id'] ) ? absint( wp_unslash( $_GET['form_id'] ) ) : 0;
 			$form = $form_id ? get_post( $form_id ) : null;
@@ -156,7 +210,7 @@ final class DonationFormBuilder {
 		self::render_donor_fields( $settings );
 		self::render_custom_fields();
 		self::render_appearance_fields( $settings );
-		echo '</div><aside class="bachs-builder__preview"><div class="bachs-preview-card"><div class="bachs-preview-card__image" data-bachs-preview-image hidden></div><p class="bachs-builder__eyebrow">' . esc_html__( 'LIVE PREVIEW', 'bachs-donations' ) . '</p><h3 data-bachs-preview-title>' . esc_html__( 'Your cause name', 'bachs-donations' ) . '</h3><p data-bachs-preview-description>' . esc_html__( 'A short introduction to the cause will appear here.', 'bachs-donations' ) . '</p><div class="bachs-preview-card__fields" data-bachs-preview-fields></div><div class="bachs-preview-card__amounts"><button type="button">' . esc_html( $preview_currency . ' ' . $preview_amounts[0] ) . '</button><button type="button">' . esc_html( $preview_currency . ' ' . $preview_amounts[1] ) . '</button><button type="button">' . esc_html( $preview_currency . ' ' . $preview_amounts[2] ) . '</button></div><button type="button" class="bachs-preview-card__submit" data-bachs-preview-button>' . esc_html( $settings['button_text'] ) . '</button><p class="bachs-preview-card__secure">' . esc_html__( 'Secure payment powered by Bachs', 'bachs-donations' ) . '</p></div><p class="description">' . esc_html__( 'Preview updates as you edit the form.', 'bachs-donations' ) . '</p></aside></div>';
+		echo '</div><aside class="bachs-builder__preview"><div class="bachs-preview-card"><div class="bachs-preview-card__image" data-bachs-preview-image hidden></div><p class="bachs-builder__eyebrow">' . esc_html__( 'LIVE PREVIEW', 'bachs-donations' ) . '</p><h3 data-bachs-preview-title>' . esc_html__( 'Your cause name', 'bachs-donations' ) . '</h3><p data-bachs-preview-description>' . esc_html__( 'A short introduction to the cause will appear here.', 'bachs-donations' ) . '</p><div class="bachs-preview-card__frequency" data-bachs-preview-monthly hidden><span>' . esc_html__( 'Once', 'bachs-donations' ) . '</span><span>' . esc_html__( 'Monthly', 'bachs-donations' ) . '</span></div><div class="bachs-preview-card__amounts"><button type="button">' . esc_html( Money::format( $preview_amounts[0], $preview_currency ) ) . '</button><button type="button">' . esc_html( Money::format( $preview_amounts[1], $preview_currency ) ) . '</button><button type="button">' . esc_html( Money::format( $preview_amounts[2], $preview_currency ) ) . '</button></div><div class="bachs-preview-card__fields" data-bachs-preview-fields></div><button type="button" class="bachs-preview-card__submit" data-bachs-preview-button>' . esc_html( $settings['button_text'] ) . '</button><p class="bachs-preview-card__secure">' . esc_html__( 'Secure payment powered by Bachs', 'bachs-donations' ) . '</p></div><p class="description">' . esc_html__( 'Preview updates as you edit the form.', 'bachs-donations' ) . '</p></aside></div>';
 		echo '<template id="bachs-custom-field-template"><article class="bachs-custom-field" data-bachs-custom-field><header><strong>' . esc_html__( 'Additional question', 'bachs-donations' ) . '</strong><button type="button" class="button-link-delete" data-bachs-remove-custom-field>' . esc_html__( 'Remove', 'bachs-donations' ) . '</button></header><input type="hidden" name="bachs_form[custom_fields][__index__][key]" value=""><label class="bachs-builder__field"><span>' . esc_html__( 'Question or field label', 'bachs-donations' ) . '</span><input required maxlength="80" name="bachs_form[custom_fields][__index__][label]" data-bachs-custom-label></label><div class="bachs-builder__field-row"><label class="bachs-builder__field"><span>' . esc_html__( 'Field type', 'bachs-donations' ) . '</span><select name="bachs_form[custom_fields][__index__][type]" data-bachs-custom-type><option value="text">' . esc_html__( 'Short answer', 'bachs-donations' ) . '</option><option value="textarea">' . esc_html__( 'Long answer', 'bachs-donations' ) . '</option><option value="select">' . esc_html__( 'Dropdown', 'bachs-donations' ) . '</option><option value="checkbox">' . esc_html__( 'Consent checkbox', 'bachs-donations' ) . '</option></select></label><label class="bachs-builder__check bachs-custom-field__required"><input type="checkbox" name="bachs_form[custom_fields][__index__][required]" value="1"> <span><strong>' . esc_html__( 'Required', 'bachs-donations' ) . '</strong></span></label></div><label class="bachs-builder__field" data-bachs-custom-options-row hidden><span>' . esc_html__( 'Dropdown choices', 'bachs-donations' ) . '</span><textarea rows="3" name="bachs_form[custom_fields][__index__][options]" data-bachs-custom-options placeholder="Local projects&#10;Education&#10;Health"></textarea><small>' . esc_html__( 'Enter one choice per line. Add at least two choices.', 'bachs-donations' ) . '</small></label></article></template>';
 		$submit_value = current_user_can( 'publish_posts' ) ? 'publish' : 'pending';
 		$submit_label = current_user_can( 'publish_posts' ) ? __( 'Publish donation form', 'bachs-donations' ) : __( 'Submit for review', 'bachs-donations' );
@@ -186,6 +240,7 @@ final class DonationFormBuilder {
 			echo '<option value="' . esc_attr( $currency ) . '" ' . selected( $settings['default_currency'], $currency, false ) . '>' . esc_html( $currency ) . '</option>';
 		}
 		echo '</select></label><label class="bachs-builder__field bachs-builder__toggle"><span>' . esc_html__( 'Let supporters choose an amount', 'bachs-donations' ) . '</span><input type="checkbox" name="bachs_form[custom_amount]" value="1" ' . checked( $settings['custom_amount'], true, false ) . '> <small>' . esc_html__( 'Allow a custom gift amount', 'bachs-donations' ) . '</small></label></div>';
+		echo '<label class="bachs-builder__field bachs-builder__toggle"><span>' . esc_html__( 'Offer monthly gifts', 'bachs-donations' ) . '</span><input type="checkbox" name="bachs_form[monthly]" value="1" ' . checked( $settings['monthly'], true, false ) . '> <small>' . esc_html( Monthly::is_ready() ? __( 'Donors can choose to give every month by card, in US dollars', 'bachs-donations' ) : __( 'Donors see this once monthly giving is set up under Payment Setup. It needs US dollars.', 'bachs-donations' ) ) . '</small></label>';
 		foreach ( array( 'USD' => __( 'Suggested USD amounts', 'bachs-donations' ), 'NGN' => __( 'Suggested NGN amounts', 'bachs-donations' ) ) as $currency => $label ) {
 			echo '<label class="bachs-builder__field bachs-builder__currency-field" data-bachs-currency-field="' . esc_attr( $currency ) . '"><span>' . esc_html( $label ) . '</span><input name="bachs_form[amounts][' . esc_attr( $currency ) . ']" value="' . esc_attr( implode( ', ', $settings['amounts'][ $currency ] ) ) . '" placeholder="10, 25, 50, 100"><small>' . esc_html__( 'Separate amounts with commas. Up to eight options.', 'bachs-donations' ) . '</small></label>';
 		}
@@ -247,9 +302,10 @@ final class DonationFormBuilder {
 			'post_excerpt' => $excerpt,
 		);
 		if ( $form_id ) {
+			// Updating keeps the author, publish date, and page address.
 			$post_data['ID'] = $form_id;
 		}
-		$saved_id = wp_insert_post( wp_slash( $post_data ), true );
+		$saved_id = $form_id ? wp_update_post( wp_slash( $post_data ), true ) : wp_insert_post( wp_slash( $post_data ), true );
 		if ( is_wp_error( $saved_id ) ) {
 			wp_die( esc_html( $saved_id->get_error_message() ) );
 		}

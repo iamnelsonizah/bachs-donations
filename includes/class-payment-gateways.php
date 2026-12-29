@@ -25,4 +25,13 @@ final class PaymentGateways {
 		}
 		return $gateway;
 	}
+
+	/**
+	 * Return the gateway for a donation's own environment, so a Sandbox gift can
+	 * still be checked after the site has switched to Live.
+	 */
+	public static function for_environment( $environment, $timeout = 20 ) {
+		$gateway = self::active();
+		return $gateway instanceof BachsGateway ? new BachsGateway( new ApiClient( $environment, $timeout ) ) : $gateway;
+	}
 }

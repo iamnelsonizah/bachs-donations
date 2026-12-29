@@ -717,3 +717,27 @@
 		white-space: normal;
 	}
 }
+
+.bachs-preview-card__frequency {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+	margin: 0 0 10px;
+}
+
+.bachs-preview-card__frequency[hidden] {
+	display: none;
+}
+
+.bachs-preview-card__frequency span {
+	padding: 7px;
+	border: 1px solid #c9d2cd;
+	border-radius: 4px;
+	font-size: 11px;
+	text-align: center;
+}
+
+.bachs-preview-card__frequency span:first-child {
+	border-color: currentColor;
+	font-weight: 600;
+}

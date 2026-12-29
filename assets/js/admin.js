@@ -1,6 +1,14 @@
 (function () {
 	'use strict';
 
+	document.querySelectorAll('form[data-bachs-confirm]').forEach(function (form) {
+		form.addEventListener('submit', function (event) {
+			if (!window.confirm(form.getAttribute('data-bachs-confirm'))) {
+				event.preventDefault();
+			}
+		});
+	});
+
 	document.querySelectorAll('[data-bachs-copy]').forEach(function (button) {
 		button.addEventListener('click', function () {
 			var value = button.getAttribute('data-bachs-copy') || '';

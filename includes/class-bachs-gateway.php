@@ -37,6 +37,11 @@ final class BachsGateway implements PaymentGatewayInterface {
 		return $this->client->retrieve_checkout_session( $checkout_id );
 	}
 
+	/** Retrieve a payment, to read its refund state. */
+	public function retrieve_payment( $charge_id ) {
+		return $this->client->retrieve_payment( $charge_id );
+	}
+
 	public function is_checkout_url_allowed( $url ) {
 		return CheckoutController::is_bachs_checkout_url( $url );
 	}
@@ -47,7 +52,15 @@ final class BachsGateway implements PaymentGatewayInterface {
 
 	/** Verify the Bachs signature and map provider data to the gateway event shape. */
 	public function parse_webhook( $raw_body, $headers ) {
-		if ( ! WebhookVerifier::verify( $raw_body, $headers, Settings::webhook_secrets() ) ) {
+		// Try both environments: a Sandbox gift can finish after a switch to Live.
+		$environment = '';
+		foreach ( array_unique( array( Settings::environment(), 'live', 'sandbox' ) ) as $candidate ) {
+			if ( WebhookVerifier::verify( $raw_body, $headers, Settings::webhook_secrets( $candidate ) ) ) {
+				$environment = $candidate;
+				break;
+			}
+		}
+		if ( '' === $environment ) {
 			return false;
 		}
 		$event = json_decode( $raw_body, true );
@@ -58,7 +71,9 @@ final class BachsGateway implements PaymentGatewayInterface {
 		$metadata = isset( $data['metadata'] ) && is_array( $data['metadata'] ) ? $data['metadata'] : array();
 		$charge = isset( $data['charge'] ) && is_array( $data['charge'] ) ? $data['charge'] : array();
 		$charge_id = isset( $charge['id'] ) && is_scalar( $charge['id'] ) ? (string) $charge['id'] : ( isset( $data['charge_id'] ) && is_scalar( $data['charge_id'] ) ? (string) $data['charge_id'] : '' );
+		$state     = isset( $data['status'] ) && is_scalar( $data['status'] ) ? strtolower( (string) $data['status'] ) : '';
 		return array(
+			'environment' => $environment,
 			'id'          => $event['id'],
 			'type'        => $event['type'],
 			'reference'   => isset( $data['reference'] ) && is_scalar( $data['reference'] ) ? sanitize_text_field( (string) $data['reference'] ) : '',
@@ -68,6 +83,16 @@ final class BachsGateway implements PaymentGatewayInterface {
 			'currency'    => isset( $data['currency'] ) && is_scalar( $data['currency'] ) ? strtoupper( (string) $data['currency'] ) : '',
 			'paid'        => self::event_is_paid( $event['type'], $data ),
 			'charge_id'   => $charge_id,
+			'customer_id' => isset( $data['customer']['id'] ) && is_scalar( $data['customer']['id'] ) ? (string) $data['customer']['id'] : '',
+			'data'        => $data,
+			// More can arrive than was asked, for example by bank transfer.
+			'received'    => 'overpaid' === $state && isset( $data['received_amount'] ) && is_scalar( $data['received_amount'] ) ? (string) $data['received_amount'] : '',
+			// Bachs accepted a different amount without saying which in the event.
+			'check'       => 'accepted' === $state,
+			'refund'      => array(
+				'id'     => isset( $data['refund_id'] ) && is_scalar( $data['refund_id'] ) ? sanitize_text_field( (string) $data['refund_id'] ) : '',
+				'amount' => isset( $data['refunded_amount'] ) && is_scalar( $data['refunded_amount'] ) ? (string) $data['refunded_amount'] : ( isset( $data['requested_amount'] ) && is_scalar( $data['requested_amount'] ) ? (string) $data['requested_amount'] : '' ),
+			),
 		);
 	}
 
@@ -79,6 +104,6 @@ final class BachsGateway implements PaymentGatewayInterface {
 			}
 			return isset( $data['charge']['status'] ) && 'succeeded' === strtolower( (string) $data['charge']['status'] );
 		}
-		return 'collection.succeeded' === $type && isset( $data['status'] ) && 'succeeded' === strtolower( (string) $data['status'] );
+		return 'collection.succeeded' === $type && isset( $data['status'] ) && in_array( strtolower( (string) $data['status'] ), array( 'succeeded', 'accepted', 'overpaid' ), true );
 	}
 }

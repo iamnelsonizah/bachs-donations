@@ -15,7 +15,7 @@ final class Settings {
 	const OPTION = 'bachs_donations_settings';
 
 	public static function register_hooks() {
-		add_action( 'admin_menu', array( __CLASS__, 'register_page' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 13 );
 		add_action( 'admin_post_bachs_donations_save_settings', array( __CLASS__, 'save' ) );
 	}
 
@@ -34,55 +34,117 @@ final class Settings {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage donation settings.', 'bachs-donations' ) );
 		}
-		$options = self::all();
 		$environment = self::environment();
-		echo '<div class="wrap bachs-fundraising bachs-payment-setup"><h1>' . esc_html__( 'Connect Bachs', 'bachs-donations' ) . '</h1>';
-		if ( isset( $_GET['settings-updated'] ) ) {
-			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Donation settings saved.', 'bachs-donations' ) . '</p></div>';
-		}
-		echo '<p class="bachs-payment-intro">' . esc_html__( 'Connect your organization’s Bachs account so donation forms can create secure hosted checkouts and confirm gifts automatically.', 'bachs-donations' ) . '</p>';
-		$current_key = self::api_key();
-		$key_prefix = 'live' === $environment ? 'sk_live_' : 'sk_sandbox_';
-		$key_ready = 0 === strpos( $current_key, $key_prefix );
-		$webhook_ready = ! empty( self::webhook_secrets() );
-		$connection_ready = $key_ready && $webhook_ready;
-		$connection_message = 'sandbox' === $environment
-			? __( 'Sandbox is selected. Complete a test donation and verify its webhook before switching to Live.', 'bachs-donations' )
-			: __( 'Live is selected. Confirm that the Live webhook is registered and verified before accepting real donations.', 'bachs-donations' );
-		$connection_status = 'sandbox' === $environment ? __( 'Ready for Sandbox test', 'bachs-donations' ) : __( 'Live credentials saved', 'bachs-donations' );
-		echo '<section class="bachs-connection-card"><span class="bachs-connection-card__icon dashicons dashicons-admin-links" aria-hidden="true"></span><div><h2>' . esc_html( $connection_ready ? __( 'Bachs credentials are saved', 'bachs-donations' ) : __( 'Finish connecting Bachs', 'bachs-donations' ) ) . '</h2><p>' . esc_html( $connection_ready ? $connection_message : sprintf( __( 'Add the %1$s API key and webhook signing secret below. You can create them in the Bachs Developer Portal.', 'bachs-donations' ), ucfirst( $environment ) ) ) . '</p><a href="https://docs.bachs.io/developer-portal/api-keys" target="_blank" rel="noopener noreferrer">' . esc_html__( 'How to create an API key', 'bachs-donations' ) . ' <span aria-hidden="true">↗</span></a></div><span class="bachs-connection-card__status ' . ( $connection_ready ? 'is-ready' : 'is-needed' ) . '">' . esc_html( $connection_ready ? $connection_status : __( 'Setup needed', 'bachs-donations' ) ) . '</span></section>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<input type="hidden" name="action" value="bachs_donations_save_settings">';
+		echo '<div class="wrap bachs-fundraising"><h1>' . esc_html__( 'Payment Setup', 'bachs-donations' ) . ' ' . Admin::mode_badge() . '</h1>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		self::render_notice();
+		self::render_steps();
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="bachs_donations_save_settings">';
 		wp_nonce_field( 'bachs_donations_save_settings' );
-		echo '<table class="form-table"><tbody>';
-		echo '<tr><th><label for="bachs-donations-environment">' . esc_html__( 'Environment', 'bachs-donations' ) . '</label></th><td><select id="bachs-donations-environment" name="settings[environment]">';
-		foreach ( array( 'sandbox' => __( 'Sandbox', 'bachs-donations' ), 'live' => __( 'Live', 'bachs-donations' ) ) as $value => $label ) {
+
+		self::card_start( __( 'Bachs account', 'bachs-donations' ), __( 'Test in Sandbox first. Test gifts are kept apart and never count towards your goals or reports.', 'bachs-donations' ) );
+		echo '<tr><th><label for="bachs-environment">' . esc_html__( 'Mode', 'bachs-donations' ) . '</label></th><td><select id="bachs-environment" name="settings[environment]" ' . disabled( defined( 'BACHS_DONATIONS_ENVIRONMENT' ), true, false ) . '>';
+		foreach ( array( 'sandbox' => __( 'Sandbox (testing)', 'bachs-donations' ), 'live' => __( 'Live (real money)', 'bachs-donations' ) ) as $value => $label ) {
 			echo '<option value="' . esc_attr( $value ) . '" ' . selected( $environment, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select></td></tr>';
 		foreach ( array( 'sandbox' => __( 'Sandbox', 'bachs-donations' ), 'live' => __( 'Live', 'bachs-donations' ) ) as $env => $label ) {
-			$key_exists = defined( 'live' === $env ? 'BACHS_DONATIONS_LIVE_SECRET_KEY' : 'BACHS_DONATIONS_SANDBOX_SECRET_KEY' ) || ! empty( $options[ $env . '_secret_key' ] );
-			$webhook_exists = defined( 'live' === $env ? 'BACHS_DONATIONS_LIVE_WEBHOOK_SECRET' : 'BACHS_DONATIONS_SANDBOX_WEBHOOK_SECRET' ) || ! empty( $options[ $env . '_webhook_secret' ] );
-			echo '<tr><th colspan="2"><h2>' . esc_html( sprintf( __( '%s credentials', 'bachs-donations' ), $label ) ) . '</h2><p class="description">' . esc_html( 'sandbox' === $env ? __( 'Use these while testing. Sandbox donations do not charge real funds.', 'bachs-donations' ) : __( 'Use Live only after a successful Sandbox donation and webhook check.', 'bachs-donations' ) ) . '</p></th></tr>';
-			echo '<tr><th><label for="bachs-' . esc_attr( $env ) . '-key">' . esc_html__( 'Secret API key', 'bachs-donations' ) . '</label></th><td><input class="regular-text" type="password" autocomplete="new-password" id="bachs-' . esc_attr( $env ) . '-key" name="settings[' . esc_attr( $env ) . '_secret_key]" value="" placeholder="' . esc_attr( 'sandbox' === $env ? 'sk_sandbox_…' : 'sk_live_…' ) . '"><p class="description">' . esc_html( $key_exists ? __( 'A key is saved. Leave blank to keep it unchanged.', 'bachs-donations' ) : __( 'No key is saved yet. Paste the secret key from Bachs here.', 'bachs-donations' ) ) . '</p></td></tr>';
-			echo '<tr><th><label for="bachs-' . esc_attr( $env ) . '-webhook">' . esc_html__( 'Webhook signing secret', 'bachs-donations' ) . '</label></th><td><input class="regular-text" type="password" autocomplete="new-password" id="bachs-' . esc_attr( $env ) . '-webhook" name="settings[' . esc_attr( $env ) . '_webhook_secret]" value="" placeholder="whsec_…"><p class="description">' . esc_html( $webhook_exists ? __( 'A secret is saved. Leave blank to keep it unchanged.', 'bachs-donations' ) : __( 'Create a webhook endpoint in Bachs and paste its signing secret here.', 'bachs-donations' ) ) . '</p></td></tr>';
+			self::secret_row( $env, 'secret_key', sprintf( __( '%s API key', 'bachs-donations' ), $label ), 'sk_' . $env . '_…' );
+			self::secret_row( $env, 'webhook_secret', sprintf( __( '%s webhook secret', 'bachs-donations' ), $label ), 'whsec_…' );
 		}
-		echo '<tr><th>' . esc_html__( 'Donation currencies', 'bachs-donations' ) . '</th><td>';
-		foreach ( array( 'USD' => __( 'US dollars (USD)', 'bachs-donations' ), 'NGN' => __( 'Nigerian naira (NGN)', 'bachs-donations' ) ) as $code => $label ) {
-			$enabled = in_array( $code, self::enabled_currencies(), true );
-			echo '<label style="display:inline-block;margin-right:18px"><input type="checkbox" name="settings[currencies][]" value="' . esc_attr( $code ) . '" ' . checked( $enabled, true, false ) . '> ' . esc_html( $label ) . '</label>';
+		echo '</tbody></table></section>';
+
+		self::card_start( __( 'Currencies', 'bachs-donations' ), __( 'What donors can give in. Bachs decides which currency reaches your balance.', 'bachs-donations' ) );
+		echo '<tr><th>' . esc_html__( 'Accept', 'bachs-donations' ) . '</th><td>';
+		foreach ( array( 'USD' => __( 'US dollars (card)', 'bachs-donations' ), 'NGN' => __( 'Nigerian naira (card or bank transfer)', 'bachs-donations' ) ) as $code => $label ) {
+			echo '<label class="bachs-setting-choice"><input type="checkbox" name="settings[currencies][]" value="' . esc_attr( $code ) . '" ' . checked( in_array( $code, self::enabled_currencies(), true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
 		}
-		echo '<p class="description">' . esc_html__( 'These are donor charge currencies. USD uses the USD card corridor. NGN offers NGN card and bank transfer when enabled on your Bachs account. Bachs controls settlement into your balance and payout eligibility.', 'bachs-donations' ) . '</p></td></tr>';
-		echo '<tr><th><label for="bachs-donations-default-currency">' . esc_html__( 'Default currency', 'bachs-donations' ) . '</label></th><td><select id="bachs-donations-default-currency" name="settings[default_currency]">';
+		echo '</td></tr><tr><th><label for="bachs-default-currency">' . esc_html__( 'Shown first', 'bachs-donations' ) . '</label></th><td><select id="bachs-default-currency" name="settings[default_currency]">';
 		foreach ( array( 'USD', 'NGN' ) as $currency ) {
 			echo '<option value="' . esc_attr( $currency ) . '" ' . selected( self::default_currency(), $currency, false ) . '>' . esc_html( $currency ) . '</option>';
 		}
-		echo '</select></td></tr>';
-		$webhook_url = rest_url( 'bachs-donations/v1/webhook' );
-		echo '</tbody></table><section class="bachs-webhook-setup"><h2>' . esc_html__( 'Webhook confirmation', 'bachs-donations' ) . '</h2><p>' . esc_html__( 'In Bachs, add this URL as a webhook endpoint and subscribe it to the events below. Then paste the endpoint’s signing secret above.', 'bachs-donations' ) . '</p><div class="bachs-webhook-copy"><code>' . esc_html( $webhook_url ) . '</code><button type="button" class="button" data-bachs-copy="' . esc_attr( $webhook_url ) . '">' . esc_html__( 'Copy URL', 'bachs-donations' ) . '</button></div><p><strong>' . esc_html__( 'Events:', 'bachs-donations' ) . '</strong> <code>checkout.completed</code>, <code>checkout.expired</code>, <code>collection.succeeded</code></p></section>';
-		echo '<p class="description">' . esc_html__( 'Payment details are entered on Bachs hosted checkout. This plugin never collects or stores card numbers.', 'bachs-donations' ) . '</p>';
-		submit_button( __( 'Save donation settings', 'bachs-donations' ) );
+		echo '</select></td></tr></tbody></table></section>';
+
+		self::card_start( __( 'Emails', 'bachs-donations' ), __( 'Sent once a gift is confirmed. Monthly donors always get an email when their gift starts and when it ends, because it holds the link to stop it.', 'bachs-donations' ) );
+		echo '<tr><th>' . esc_html__( 'Donors', 'bachs-donations' ) . '</th><td><label><input type="checkbox" name="settings[donor_email]" value="1" ' . checked( self::email( 'donor_email' ), true, false ) . '> ' . esc_html__( 'Send a thank-you email', 'bachs-donations' ) . '</label></td></tr>';
+		echo '<tr><th><label for="bachs-donor-message">' . esc_html__( 'Thank-you message', 'bachs-donations' ) . '</label></th><td><textarea id="bachs-donor-message" class="large-text" rows="4" maxlength="2000" name="settings[donor_message]">' . esc_textarea( self::email( 'donor_message' ) ) . '</textarea><p class="description">' . esc_html__( 'The amount, date and reference are added below your message. This is not a tax receipt.', 'bachs-donations' ) . '</p></td></tr>';
+		echo '<tr><th>' . esc_html__( 'Your team', 'bachs-donations' ) . '</th><td><label><input type="checkbox" name="settings[staff_email]" value="1" ' . checked( self::email( 'staff_email' ), true, false ) . '> ' . esc_html__( 'Tell us about new gifts, disputes, and monthly gifts that end', 'bachs-donations' ) . '</label></td></tr>';
+		echo '<tr><th><label for="bachs-staff-address">' . esc_html__( 'Send to', 'bachs-donations' ) . '</label></th><td><input id="bachs-staff-address" class="regular-text" type="email" name="settings[staff_address]" value="' . esc_attr( self::email( 'staff_address' ) ) . '"></td></tr></tbody></table></section>';
+		submit_button( __( 'Save settings', 'bachs-donations' ) );
 		echo '</form></div>';
+	}
+
+	/** Show what is left to do before donors can give. */
+	private static function render_steps() {
+		$live      = 'live' === self::environment();
+		$has_key   = '' !== self::api_key();
+		$secret    = ! empty( self::webhook_secrets() );
+		$confirmed = Connection::last_webhook( 'verified' );
+		$rejected  = Connection::last_webhook( 'rejected' );
+		if ( $rejected > $confirmed ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( sprintf( __( 'A webhook was rejected %s ago because its signature did not match. Copy the signing secret from Bachs again, or choose Reconnect.', 'bachs-donations' ), human_time_diff( $rejected ) ) ) . '</p></div>';
+		}
+		echo '<section class="bachs-card"><ol class="bachs-steps">';
+		self::step( Connection::key_works(), __( 'Add your API key', 'bachs-donations' ), Connection::key_works() ? __( 'The key works.', 'bachs-donations' ) : ( $has_key ? __( 'A key is saved. Test it to be sure Bachs accepts it.', 'bachs-donations' ) : __( 'Create a key in the Bachs Developer Portal, paste it below and save.', 'bachs-donations' ) ), $has_key ? array( 'key', Connection::key_works() ? __( 'Test again', 'bachs-donations' ) : __( 'Test connection', 'bachs-donations' ) ) : null );
+		$known  = isset( self::all()[ self::environment() . '_webhook_events' ] ) ? self::all()[ self::environment() . '_webhook_events' ] : array();
+		$detail = $secret ? __( 'The signing secret is saved.', 'bachs-donations' ) : __( 'Bachs uses this address to confirm gifts.', 'bachs-donations' );
+		if ( $secret && array_diff( WebhookController::EVENTS, $known ) ) {
+			$detail .= ' ' . __( 'This version listens to more events, for refunds, disputes and monthly gifts. Choose Reconnect to add them. To do it by hand, tick these in Bachs:', 'bachs-donations' ) . ' ' . implode( ', ', array_diff( WebhookController::EVENTS, $known ) ) . '.';
+		}
+		self::step( $secret, __( 'Connect the webhook', 'bachs-donations' ), $detail, $has_key && ! self::is_constant( 'webhook_secret' ) ? array( 'webhook', $secret ? __( 'Reconnect', 'bachs-donations' ) : __( 'Connect automatically', 'bachs-donations' ) ) : null, Connection::webhook_url() );
+		self::step( (bool) $confirmed, $live ? __( 'Receive your first gift', 'bachs-donations' ) : __( 'Make a test gift', 'bachs-donations' ), $confirmed ? sprintf( __( 'Bachs last reached this site %s ago.', 'bachs-donations' ), human_time_diff( $confirmed ) ) : __( 'Give through one of your forms and check that the gift turns to Paid by itself.', 'bachs-donations' ) );
+		if ( in_array( 'USD', self::enabled_currencies(), true ) ) {
+			$ready = Monthly::is_ready();
+			self::step( $ready, __( 'Monthly giving (optional)', 'bachs-donations' ), $ready ? __( 'Ready. Switch on "Offer monthly gifts" in each form that should have it.', 'bachs-donations' ) : __( 'Creates a "Monthly gift" product in your Bachs account. The API key also needs permission for products and subscriptions.', 'bachs-donations' ), Connection::key_works() && $secret ? array( 'monthly', $ready ? __( 'Check again', 'bachs-donations' ) : __( 'Set up monthly giving', 'bachs-donations' ) ) : null );
+		}
+		echo '</ol></section>';
+	}
+
+	private static function step( $done, $title, $detail, $button = null, $url = '' ) {
+		echo '<li class="' . ( $done ? 'is-done' : '' ) . '"><span class="bachs-step-mark" aria-hidden="true"></span><div><strong>' . esc_html( $title ) . '</strong><span class="screen-reader-text"> ' . esc_html( $done ? __( '(done)', 'bachs-donations' ) : __( '(to do)', 'bachs-donations' ) ) . '</span><p>' . esc_html( $detail ) . '</p>';
+		if ( $url ) {
+			echo '<div class="bachs-webhook-copy"><code>' . esc_html( $url ) . '</code><button type="button" class="button button-small" data-bachs-copy="' . esc_attr( $url ) . '">' . esc_html__( 'Copy', 'bachs-donations' ) . '</button></div>';
+		}
+		echo '</div>';
+		if ( $button ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="bachs_donations_connect"><input type="hidden" name="step" value="' . esc_attr( $button[0] ) . '">';
+			wp_nonce_field( 'bachs_donations_connect' );
+			echo '<button class="button">' . esc_html( $button[1] ) . '</button></form>';
+		}
+		echo '</li>';
+	}
+
+	private static function card_start( $title, $description ) {
+		echo '<section class="bachs-card"><h2>' . esc_html( $title ) . '</h2><p class="description">' . esc_html( $description ) . '</p><table class="form-table" role="presentation"><tbody>';
+	}
+
+	/** Render a secret without ever sending its value to the browser. */
+	private static function secret_row( $env, $name, $label, $placeholder ) {
+		$id    = 'bachs-' . $env . '-' . str_replace( '_', '-', $name );
+		$saved = ! empty( self::all()[ $env . '_' . $name ] );
+		echo '<tr class="bachs-secret-' . esc_attr( $env ) . '"><th><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>';
+		if ( self::is_constant( $name, $env ) ) {
+			echo '<p>' . esc_html__( 'Set in wp-config.php.', 'bachs-donations' ) . '</p></td></tr>';
+			return;
+		}
+		echo '<input class="regular-text" type="password" autocomplete="new-password" id="' . esc_attr( $id ) . '" name="settings[' . esc_attr( $env . '_' . $name ) . ']" value="" placeholder="' . esc_attr( $saved ? __( 'Saved. Leave blank to keep it.', 'bachs-donations' ) : $placeholder ) . '">';
+		if ( $saved ) {
+			echo ' <label><input type="checkbox" name="settings[remove][]" value="' . esc_attr( $env . '_' . $name ) . '"> ' . esc_html__( 'Remove', 'bachs-donations' ) . '</label>';
+		}
+		echo '</td></tr>';
+	}
+
+	/** Keep one message for the current user until the next page. */
+	public static function notice( $message, $type = 'success' ) {
+		set_transient( 'bachs_donations_notice_' . get_current_user_id(), array( $type, $message ), MINUTE_IN_SECONDS );
+	}
+
+	public static function render_notice() {
+		$key    = 'bachs_donations_notice_' . get_current_user_id();
+		$notice = get_transient( $key );
+		if ( is_array( $notice ) ) {
+			delete_transient( $key );
+			echo '<div class="notice notice-' . esc_attr( $notice[0] ) . ' is-dismissible"><p>' . esc_html( $notice[1] ) . '</p></div>';
+		}
 	}
 
 	public static function save() {
@@ -90,51 +152,73 @@ final class Settings {
 			wp_die( esc_html__( 'You are not allowed to save donation settings.', 'bachs-donations' ) );
 		}
 		check_admin_referer( 'bachs_donations_save_settings' );
-		$posted = isset( $_POST['settings'] ) && is_array( $_POST['settings'] ) ? wp_unslash( $_POST['settings'] ) : array();
+		$posted   = isset( $_POST['settings'] ) && is_array( $_POST['settings'] ) ? wp_unslash( $_POST['settings'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$settings = self::all();
-		$environment = isset( $posted['environment'] ) && is_scalar( $posted['environment'] ) ? sanitize_key( (string) $posted['environment'] ) : 'sandbox';
-		$settings['environment'] = in_array( $environment, array( 'sandbox', 'live' ), true ) ? $environment : 'sandbox';
-		$currencies = array();
-		if ( isset( $posted['currencies'] ) && is_array( $posted['currencies'] ) ) {
-			foreach ( $posted['currencies'] as $currency ) {
-				if ( is_scalar( $currency ) ) {
-					$currencies[] = strtoupper( sanitize_text_field( (string) $currency ) );
-				}
-			}
-		}
-		$currencies = array_values( array_intersect( array_unique( $currencies ), array( 'USD', 'NGN' ) ) );
-		if ( empty( $currencies ) ) {
-			$currencies = array( 'USD' );
-		}
-		$settings['currencies'] = $currencies;
-		$default = isset( $posted['default_currency'] ) && is_scalar( $posted['default_currency'] ) ? strtoupper( sanitize_text_field( (string) $posted['default_currency'] ) ) : 'USD';
-		$settings['default_currency'] = in_array( $default, $currencies, true ) ? $default : $currencies[0];
+		$errors   = array();
+		$text     = static function ( $key ) use ( $posted ) {
+			return isset( $posted[ $key ] ) && is_scalar( $posted[ $key ] ) ? trim( (string) $posted[ $key ] ) : '';
+		};
 
+		if ( in_array( $text( 'environment' ), array( 'sandbox', 'live' ), true ) ) {
+			$settings['environment'] = $text( 'environment' );
+		}
+		$currencies = isset( $posted['currencies'] ) && is_array( $posted['currencies'] ) ? array_values( array_intersect( array( 'USD', 'NGN' ), $posted['currencies'] ) ) : array();
+		if ( $currencies ) {
+			$settings['currencies']       = $currencies;
+			$settings['default_currency'] = in_array( $text( 'default_currency' ), $currencies, true ) ? $text( 'default_currency' ) : $currencies[0];
+		} else {
+			$errors[] = __( 'Choose at least one currency.', 'bachs-donations' );
+		}
+
+		$remove = isset( $posted['remove'] ) && is_array( $posted['remove'] ) ? $posted['remove'] : array();
 		foreach ( array( 'sandbox', 'live' ) as $env ) {
-			$key_name = $env . '_secret_key';
-			$secret_name = $env . '_webhook_secret';
-			$key = isset( $posted[ $key_name ] ) && is_scalar( $posted[ $key_name ] ) ? trim( (string) $posted[ $key_name ] ) : '';
-			$secret = isset( $posted[ $secret_name ] ) && is_scalar( $posted[ $secret_name ] ) ? trim( (string) $posted[ $secret_name ] ) : '';
-			$key_pattern = '/^sk_' . preg_quote( $env, '/' ) . '_[A-Za-z0-9_-]{8,}$/';
-			if ( '' !== $key && ! preg_match( $key_pattern, $key ) ) {
-				wp_die( esc_html__( 'The API key format is invalid.', 'bachs-donations' ) );
-			}
-			if ( '' !== $key ) {
-				$settings[ $key_name ] = $key;
-			}
-			if ( '' !== $secret ) {
-				if ( strlen( $secret ) > 4096 || preg_match( '/[\x00-\x1F\x7F]/', $secret ) ) {
-					wp_die( esc_html__( 'The webhook secret contains invalid characters or is too long.', 'bachs-donations' ) );
+			foreach ( array( 'secret_key', 'webhook_secret' ) as $name ) {
+				$field = $env . '_' . $name;
+				$value = $text( $field );
+				if ( '' === $value ) {
+					if ( in_array( $field, $remove, true ) ) {
+						unset( $settings[ $field ] );
+					}
+				} elseif ( 'secret_key' === $name && ! preg_match( '/^sk_' . $env . '_[A-Za-z0-9_-]{8,}$/', $value ) ) {
+					$errors[] = sprintf( __( 'The %1$s API key was not saved: it should start with %2$s.', 'bachs-donations' ), ucfirst( $env ), 'sk_' . $env . '_' );
+				} elseif ( strlen( $value ) > 255 || preg_match( '/[^\x21-\x7E]/', $value ) ) {
+					$errors[] = sprintf( __( 'The %s webhook secret was not saved: it contains spaces or unusual characters.', 'bachs-donations' ), ucfirst( $env ) );
+				} else {
+					$settings[ $field ] = $value;
 				}
-				$settings[ $secret_name ] = substr( sanitize_text_field( $secret ), 0, 255 );
 			}
 		}
-		if ( ! empty( $settings['currencies'] ) && ! in_array( $settings['default_currency'], $settings['currencies'], true ) ) {
-			$settings['default_currency'] = $settings['currencies'][0];
+
+		$settings['donor_email']   = '1' === $text( 'donor_email' );
+		$settings['staff_email']   = '1' === $text( 'staff_email' );
+		$settings['donor_message'] = substr( sanitize_textarea_field( $text( 'donor_message' ) ), 0, 2000 );
+		$address                   = sanitize_email( $text( 'staff_address' ) );
+		if ( is_email( $address ) ) {
+			$settings['staff_address'] = $address;
+		} elseif ( $settings['staff_email'] ) {
+			$errors[] = __( 'Enter a valid email address for your team.', 'bachs-donations' );
 		}
 		update_option( self::OPTION, $settings, false );
-		wp_safe_redirect( add_query_arg( array( 'page' => 'bachs-donations-settings', 'settings-updated' => '1' ), admin_url( 'admin.php' ) ) );
+		self::notice( $errors ? implode( ' ', $errors ) : __( 'Settings saved.', 'bachs-donations' ), $errors ? 'error' : 'success' );
+		wp_safe_redirect( admin_url( 'admin.php?page=bachs-donations-settings' ) );
 		exit;
+	}
+
+	/** Return one email setting, with its default. */
+	public static function email( $name ) {
+		$defaults = array(
+			'donor_email'   => false,
+			'staff_email'   => false,
+			'staff_address' => (string) get_option( 'admin_email' ),
+			'donor_message' => __( 'Thank you for your generosity. Your gift has been received and makes our work possible.', 'bachs-donations' ),
+		);
+		$options = self::all();
+		return isset( $options[ $name ] ) && '' !== $options[ $name ] ? $options[ $name ] : $defaults[ $name ];
+	}
+
+	/** Whether wp-config.php sets this secret. */
+	public static function is_constant( $name, $environment = '' ) {
+		return defined( 'BACHS_DONATIONS_' . strtoupper( ( $environment ? $environment : self::environment() ) . '_' . $name ) );
 	}
 
 	public static function all() {
@@ -147,15 +231,15 @@ final class Settings {
 		return in_array( $environment, array( 'sandbox', 'live' ), true ) ? $environment : 'sandbox';
 	}
 
-	public static function api_key() {
-		$environment = self::environment();
+	public static function api_key( $environment = '' ) {
+		$environment = $environment ? $environment : self::environment();
 		$constant = 'live' === $environment ? 'BACHS_DONATIONS_LIVE_SECRET_KEY' : 'BACHS_DONATIONS_SANDBOX_SECRET_KEY';
 		$key = defined( $constant ) ? constant( $constant ) : ( isset( self::all()[ $environment . '_secret_key' ] ) ? self::all()[ $environment . '_secret_key' ] : '' );
 		return is_string( $key ) ? trim( $key ) : '';
 	}
 
-	public static function webhook_secrets() {
-		$environment = self::environment();
+	public static function webhook_secrets( $environment = '' ) {
+		$environment = $environment ? $environment : self::environment();
 		$current_constant = 'live' === $environment ? 'BACHS_DONATIONS_LIVE_WEBHOOK_SECRET' : 'BACHS_DONATIONS_SANDBOX_WEBHOOK_SECRET';
 		$previous_constant = 'live' === $environment ? 'BACHS_DONATIONS_LIVE_WEBHOOK_SECRET_PREVIOUS' : 'BACHS_DONATIONS_SANDBOX_WEBHOOK_SECRET_PREVIOUS';
 		$options = self::all();

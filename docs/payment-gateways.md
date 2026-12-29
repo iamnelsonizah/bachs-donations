@@ -34,11 +34,20 @@ array(
 	'currency'    => 'USD',
 	'paid'        => true,
 	'charge_id'   => 'provider-charge-id',
+	// Optional:
+	'environment' => 'live', // or sandbox. Defaults to the site's current mode
+	'received'    => '27.00', // when more arrived than was asked, in the donation currency
+	'check'       => false, // true to confirm through retrieve_checkout_session() first
+	'refund'      => array( 'id' => 'provider-refund-id', 'amount' => '5.00' ), // for refund.paid
 );
 ```
 
-Normalize successful provider events to `checkout.completed` or `collection.succeeded`, and expired sessions to `checkout.expired`. The shared webhook controller then matches the donation, validates amount and currency, applies idempotency, and updates the ledger. Never set `paid` based on the donor's browser redirect. The provider must confirm it with a verified webhook or an authenticated session lookup.
+Normalize successful provider events to `checkout.completed` or `collection.succeeded`, and expired sessions to `checkout.expired`. Refunds and disputes are optional: use `refund.paid`, `dispute.created`, `dispute.updated`, `dispute.won`, and `dispute.lost` with the `charge_id`. Refunds also need a `retrieve_payment( $charge_id )` method that returns `status` (`refunded` or `partially_refunded`) and `settlement_currency`. It is not part of the interface, so existing gateways keep working. The shared webhook controller then matches the donation, validates amount and currency, applies idempotency, and updates the ledger. Never set `paid` based on the donor's browser redirect. The provider must confirm it with a verified webhook or an authenticated session lookup.
 
 The filter selects one active gateway for the site. The bundled settings page is Bachs-specific; another provider add-on must add its own credential settings and supply credentials to its gateway implementation. Each provider implementation is responsible for exact HTTPS host validation in `is_checkout_url_allowed()`.
 
 This interface is an extension point, not a claim that other gateways are already included or selectable in the admin UI.
+
+## Monthly gifts
+
+Monthly gifts work with the built-in Bachs gateway only. The choice is hidden when another gateway is active.

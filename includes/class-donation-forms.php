@@ -22,7 +22,9 @@ final class DonationForms {
 	/** Connect the post type and public form page. */
 	public static function register_hooks() {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
-		add_filter( 'the_content', array( __CLASS__, 'append_public_form' ) );
+		add_action( 'init', array( __CLASS__, 'flush_rules_once' ), 99 );
+		// After wpautop, which would add stray line breaks to the form.
+		add_filter( 'the_content', array( __CLASS__, 'append_public_form' ), 20 );
 	}
 
 	/** Register public donation pages while keeping creation in the fundraiser builder. */
@@ -64,6 +66,14 @@ final class DonationForms {
 		);
 	}
 
+	/** Refresh permalinks after an install or update, once the post type exists. */
+	public static function flush_rules_once() {
+		if ( get_option( 'bachs_donations_flush_rules' ) ) {
+			delete_option( 'bachs_donations_flush_rules' );
+			flush_rewrite_rules( false );
+		}
+	}
+
 	/** Sanitize and store all payment, field, goal, and visual options for a form. */
 	public static function save_settings( $post_id, $posted, $builder_submission = false ) {
 		$posted = is_array( $posted ) ? $posted : array();
@@ -93,7 +103,7 @@ final class DonationForms {
 		$amounts = array();
 		foreach ( array( 'USD', 'NGN' ) as $currency ) {
 			$value = isset( $submitted_amounts[ $currency ] ) && is_scalar( $submitted_amounts[ $currency ] ) ? (string) $submitted_amounts[ $currency ] : '';
-			$amounts[ $currency ] = self::sanitize_amounts( $value );
+			$amounts[ $currency ] = self::sanitize_amounts( $value, $currency );
 		}
 		$allow_custom = ! empty( $posted['custom_amount'] );
 		$payment_methods = array(
@@ -152,6 +162,7 @@ final class DonationForms {
 				'amounts'          => $amounts,
 				'payment_methods'  => $payment_methods,
 				'custom_amount'    => $allow_custom,
+				'monthly'          => ! empty( $posted['monthly'] ) && in_array( 'USD', $currencies, true ),
 				'goal_amount'      => false === $goal_amount ? '' : $goal_amount,
 				'goal_currency'    => $goal_currency,
 				'donor_name'       => isset( $posted['donor_name'] ) ? ! empty( $posted['donor_name'] ) : ! $builder_submission,
@@ -203,7 +214,7 @@ final class DonationForms {
 						$currency_amounts[] = (string) $amount;
 					}
 				}
-				$amounts[ $currency ] = self::sanitize_amounts( implode( ',', $currency_amounts ) );
+				$amounts[ $currency ] = self::sanitize_amounts( implode( ',', $currency_amounts ), $currency );
 			} else {
 				$amounts[ $currency ] = $amount_defaults[ $currency ];
 			}
@@ -237,6 +248,7 @@ final class DonationForms {
 			'default_currency' => $default,
 			'amounts'          => $amounts,
 			'payment_methods'  => $payment_methods,
+			'monthly'          => ! empty( $stored['monthly'] ) && in_array( 'USD', $currencies, true ),
 			'custom_amount'    => isset( $stored['custom_amount'] ) ? (bool) $stored['custom_amount'] : true,
 			'goal_amount'      => $goal_amount,
 			'goal_currency'    => $goal_currency,
@@ -324,22 +336,25 @@ final class DonationForms {
 
 	/** Append the donation form to a published form's normal WordPress content. */
 	public static function append_public_form( $content ) {
-		if ( is_singular( self::POST_TYPE ) && is_main_query() && in_the_loop() && 'publish' === get_post_status() && ! has_shortcode( $content, 'bachs_donation_form' ) ) {
+		if ( is_singular( self::POST_TYPE ) && is_main_query() && in_the_loop() && 'publish' === get_post_status() && ! has_shortcode( $content, 'bachs_donation_form' ) && ! has_block( 'bachs-donations/form' ) ) {
+			if ( has_excerpt() ) {
+				$content = '<p class="bachs-donation-intro">' . esc_html( get_the_excerpt() ) . '</p>' . $content;
+			}
 			$image_id = get_post_thumbnail_id( get_the_ID() );
 			if ( $image_id && false === strpos( $content, 'wp-image-' . $image_id ) ) {
 				$content = get_the_post_thumbnail( get_the_ID(), 'large', array( 'class' => 'bachs-donation-featured-image', 'loading' => 'lazy' ) ) . $content;
 			}
-			$content .= do_shortcode( '[bachs_donation_form id="' . get_the_ID() . '"]' );
+			$content .= DonationShortcode::render( array( 'id' => get_the_ID() ) );
 		}
 		return $content;
 	}
 
 	/** Normalize comma/newline-separated amounts into safe preset values. */
-	private static function sanitize_amounts( $value ) {
+	private static function sanitize_amounts( $value, $currency ) {
 		$amounts = array();
 		foreach ( preg_split( '/[\r\n,]+/', (string) $value ) as $candidate ) {
 			$amount = CheckoutController::normalize_amount( trim( $candidate ) );
-			if ( false !== $amount && ! in_array( $amount, $amounts, true ) ) {
+			if ( false !== $amount && (float) $amount >= Money::minimum( $currency ) && ! in_array( $amount, $amounts, true ) ) {
 				$amounts[] = $amount;
 			}
 			if ( count( $amounts ) >= 8 ) {

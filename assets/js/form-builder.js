@@ -23,6 +23,7 @@
 	var customFieldIndex = 0;
 	var previousFocus = null;
 	var selectedImageUrl = '';
+	var savedState = '';
 
 	function field(name) {
 		var fields = form.querySelectorAll('[name]');
@@ -124,6 +125,7 @@
 		var amounts = amountInput ? amountInput.value.split(/[\n,]+/).map(function (amount) { return amount.trim(); }).filter(Boolean).slice(0, 3) : [];
 		var previewAmountButtons = builder.querySelectorAll('.bachs-preview-card__amounts button');
 		var fallbackAmounts = currency === 'USD' ? ['10.00', '25.00', '50.00'] : ['5000.00', '10000.00', '25000.00'];
+		builder.querySelector('[data-bachs-preview-monthly]').hidden = !field('bachs_form[monthly]').checked;
 		previewTitle.textContent = enteredTitle || 'Your cause name';
 		previewDescription.textContent = enteredExcerpt || 'A short introduction to the cause will appear here.';
 		previewButton.textContent = buttonText || 'Continue to secure payment';
@@ -150,7 +152,8 @@
 		previewCard.style.setProperty('--bachs-preview-accent', accent);
 		previewCard.style.setProperty('--bachs-preview-button-text', contrastText(accent));
 		previewAmountButtons.forEach(function (button, index) {
-			button.textContent = currency + ' ' + (amounts[index] || fallbackAmounts[index]);
+			var amount = parseFloat(amounts[index] || fallbackAmounts[index]) || 0;
+			button.textContent = (currency === 'NGN' ? '₦' : '$') + amount.toLocaleString(undefined, { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 });
 		});
 		previewCard.classList.remove('bachs-preview-card--soft', 'bachs-preview-card--outlined', 'bachs-preview-card--minimal', 'bachs-preview-card--square');
 		previewCard.classList.add('bachs-preview-card--' + style);
@@ -240,6 +243,7 @@
 			setChecked('bachs_form[payment_methods][USD][]', settings.payment_methods.USD || []);
 			setChecked('bachs_form[payment_methods][NGN][]', settings.payment_methods.NGN || []);
 			setChecked('bachs_form[custom_amount]', settings.custom_amount);
+			setChecked('bachs_form[monthly]', settings.monthly);
 			setValue('bachs_form[goal_amount]', settings.goal_amount);
 			setValue('bachs_form[goal_currency]', settings.goal_currency);
 			setChecked('bachs_form[donor_name]', settings.donor_name);
@@ -264,11 +268,16 @@
 		updatePreview();
 	}
 
+	function currentState() {
+		return new URLSearchParams(new FormData(form)).toString();
+	}
+
 	function openModal(data) {
 		previousFocus = document.activeElement;
 		applyData(data || null);
 		builder.hidden = false;
 		document.body.classList.add('bachs-builder-open');
+		savedState = currentState();
 		window.requestAnimationFrame(function () {
 			if (titleInput) {
 				titleInput.focus();
@@ -277,6 +286,9 @@
 	}
 
 	function closeModal() {
+		if (currentState() !== savedState && !window.confirm(BachsDonationBuilder.discard)) {
+			return;
+		}
 		builder.hidden = true;
 		document.body.classList.remove('bachs-builder-open');
 		if (previousFocus && typeof previousFocus.focus === 'function') {

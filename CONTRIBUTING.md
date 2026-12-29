@@ -13,8 +13,9 @@ Thanks for helping improve Bachs Donations. Keep changes focused, documented, an
    find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
    ```
 
-5. Exercise payment changes on a disposable WordPress site with Bachs Sandbox credentials. Do not use real donor funds for development.
-6. Open a pull request with a summary, steps to verify, and any limitations or migration notes.
+5. Run the automated tests described in [tests/README.md](tests/README.md), and add a check for each bug you fix.
+6. Exercise payment changes on a disposable WordPress site with Bachs Sandbox credentials. Do not use real donor funds for development.
+7. Open a pull request with a summary, steps to verify, and any limitations or migration notes.
 
 ## Security and privacy
 
